@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Research & Model Analysis | HeartRisk Prediction</title>
+  <meta name="description" content="Empirical machine learning research methodology, multi-model comparative evaluation, and Gradient Boosting analysis.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-medical">
+    <div class="container">
+      <a class="navbar-brand" href="/">
+        <div class="brand-icon">
+          <i class="bi bi-heart-pulse-fill"></i>
+        </div>
+        <span>HeartRisk</span><span class="text-primary fw-normal">Prediction</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="navbarMain">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4">
+          <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-house me-1"></i> Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="/prediction.html"><i class="bi bi-activity me-1"></i> Prediction</a></li>
+          <li class="nav-item"><a class="nav-link active" href="/research.html"><i class="bi bi-journal-medical me-1"></i> Research & Models</a></li>
+        </ul>
+
+        <ul class="navbar-nav ms-auto align-items-lg-center" id="navbar-auth-section"></ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Header -->
+  <header class="hero-section py-5">
+    <div class="container">
+      <div class="max-w-750">
+        <span class="badge bg-primary-subtle text-primary fw-bold px-3 py-1 rounded-pill mb-2">
+          Academic Research Foundation
+        </span>
+        <h1 class="display-6 fw-bold text-white mb-2">Research Methodology &amp; Model Evaluation</h1>
+        <p class="text-muted lead mb-0">
+          Empirical evaluation of traditional and ensemble machine learning classifiers using the UCI Cleveland Heart Disease dataset.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main class="py-5">
+    <div class="container">
+
+      <!-- SECTION 1 & 2: Objective & Dataset -->
+      <div class="row g-4 mb-5">
+        <div class="col-lg-6">
+          <div class="card-medical h-100 p-4">
+            <h5 class="fw-bold text-primary mb-3"><i class="bi bi-bullseye me-2"></i> 1. Research Objective</h5>
+            <p class="text-muted small">
+              The primary objective of this research is to build and evaluate a unified machine learning framework for cardiovascular disease prediction. 
+              By benchmarking multiple supervised algorithms under identical experimental conditions, this study identifies the most accurate and sensitive 
+              predictive classifier for clinical decision-support systems.
+            </p>
+            <p class="text-muted small mb-0">
+              In clinical settings, minimizing <strong>False Negatives</strong> (missed disease cases) is paramount. Gradient Boosting was identified as the optimal 
+              algorithm, delivering the highest recall/sensitivity (<strong>96.43%</strong>) and overall accuracy (<strong>90.16%</strong>).
+            </p>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card-medical h-100 p-4">
+            <h5 class="fw-bold text-primary mb-3"><i class="bi bi-database me-2"></i> 2. Dataset & Preprocessing</h5>
+            <p class="text-muted small">
+              The study utilizes the <strong>Cleveland Heart Disease dataset</strong> from the UCI Machine Learning Repository, comprising 303 patient records with 14 clinical attributes (13 input features + 1 target variable).
+            </p>
+            <ul class="text-muted small ps-3 mb-0">
+              <li><strong>Target Binarization:</strong> Raw target range 0–4 converted to binary: 0 (No Heart Disease, 164 cases) and 1 (Heart Disease, 139 cases).</li>
+              <li><strong>Feature Encoding:</strong> One-hot dummy encoding applied with <code>drop_first=True</code> on categorical variables, resulting in <strong>18 predictor features</strong>.</li>
+              <li><strong>Train/Test Partition:</strong> Stratified 80:20 split (242 train, 61 test) with fixed <code>random_state=42</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 3: Models Evaluated & Accuracy Comparison -->
+      <div class="card-medical mb-5 p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+          <div>
+            <h5 class="fw-bold text-primary mb-1"><i class="bi bi-bar-chart-steps me-2"></i> 3. Comparative Classifier Performance</h5>
+            <p class="text-muted small mb-0">Empirical benchmark of the 6 supervised models evaluated on the identical 61-patient test partition.</p>
+          </div>
+          <span class="badge bg-success-subtle text-success border border-success fw-bold px-3 py-2">
+            Top Classifier: Gradient Boosting (90.16%)
+          </span>
+        </div>
+
+        <div class="row g-4 align-items-center">
+          <div class="col-lg-6">
+            <div style="min-height: 260px;">
+              <canvas id="chart-model-comparison"></canvas>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="table-responsive">
+              <table class="table table-bordered table-medical table-sm mb-0">
+                <thead>
+                  <tr>
+                    <th>Algorithm</th>
+                    <th>Accuracy</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1-Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Decision Tree</td>
+                    <td>73.77%</td>
+                    <td>0.833</td>
+                    <td>0.536</td>
+                    <td>0.652</td>
+                  </tr>
+                  <tr>
+                    <td>Logistic Regression</td>
+                    <td>86.88%</td>
+                    <td>0.833</td>
+                    <td>0.893</td>
+                    <td>0.862</td>
+                  </tr>
+                  <tr>
+                    <td>Naive Bayes (Gaussian)</td>
+                    <td>68.85%</td>
+                    <td>0.714</td>
+                    <td>0.536</td>
+                    <td>0.612</td>
+                  </tr>
+                  <tr>
+                    <td>K-Nearest Neighbor (k=5)</td>
+                    <td>73.77%</td>
+                    <td>0.800</td>
+                    <td>0.571</td>
+                    <td>0.667</td>
+                  </tr>
+                  <tr>
+                    <td>Random Forest (500 trees)</td>
+                    <td>88.52%</td>
+                    <td>0.839</td>
+                    <td>0.929</td>
+                    <td>0.881</td>
+                  </tr>
+                  <tr class="table-primary fw-bold">
+                    <td>Gradient Boosting ★</td>
+                    <td>90.16%</td>
+                    <td>0.844</td>
+                    <td>0.964</td>
+                    <td>0.900</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 4: Confusion Matrix & ROC Curve -->
+      <div class="row g-4 mb-5">
+        <div class="col-lg-6">
+          <div class="card-medical h-100 p-4">
+            <h5 class="fw-bold text-primary mb-2"><i class="bi bi-grid-3x3 me-2"></i> 4. Gradient Boosting Confusion Matrix</h5>
+            <p class="text-muted small mb-4">
+              Test set breakdown (N = 61). Note the critical clinical metric: only <strong>1 False Negative</strong> out of 28 positive heart disease patients.
+            </p>
+            <div id="confusion-matrix-display"></div>
+            <div class="mt-4 p-3 rounded-3 small card-subtle-box" style="background-color: #162032 !important; border: 1px solid #2d3b55 !important;">
+              <div class="d-flex justify-content-between mb-1">
+                <span class="text-secondary" style="color: #cbd5e1 !important;">False Negative Rate (Missed Cases):</span>
+                <span class="fw-bold text-success" style="color: #34d399 !important;">3.57% (1 / 28)</span>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span class="text-secondary" style="color: #cbd5e1 !important;">False Positive Rate (Over-flagged):</span>
+                <span class="fw-bold text-primary" style="color: #38bdf8 !important;">15.15% (5 / 33)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card-medical h-100 p-4">
+            <h5 class="fw-bold text-primary mb-2"><i class="bi bi-graph-up-arrow me-2"></i> 5. ROC Curve & Sensitivity Trade-Off</h5>
+            <p class="text-muted small mb-3">
+              Receiver Operating Characteristic curve illustrating the strong diagnostic discriminatory power with <strong>AUC = 0.93</strong>.
+            </p>
+            <div style="min-height: 260px;">
+              <canvas id="chart-roc-curve"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 5: Sensitivity vs Specificity Curve & Feature Importance -->
+      <div class="row g-4 mb-5">
+        <div class="col-lg-6">
+          <div class="card-medical h-100 p-4">
+            <h5 class="fw-bold text-primary mb-2"><i class="bi bi-sliders me-2"></i> 6. Sensitivity vs Specificity Across Thresholds</h5>
+            <p class="text-muted small mb-3">
+              Evaluating the classification threshold from 0.30 to 0.65. The default 0.50 threshold maintains high sensitivity (96.4%) while preserving 84.8% specificity.
+            </p>
+            <div style="min-height: 260px;">
+              <canvas id="chart-sens-spec"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card-medical h-100 p-4">
+            <h5 class="fw-bold text-primary mb-2"><i class="bi bi-pie-chart me-2"></i> 7. Relative Feature Importance in Trained Model</h5>
+            <p class="text-muted small mb-3">
+              Relative Gini/impurity-reduction contribution of the clinical attributes in the serialized Gradient Boosting model.
+            </p>
+            <div class="p-2">
+              <div class="mb-3">
+                <div class="d-flex justify-content-between small fw-bold mb-1">
+                  <span>1. Thallium Reversible Defect (thal_7)</span>
+                  <span class="text-primary">29.15%</span>
+                </div>
+                <div class="progress" style="height: 7px;"><div class="progress-bar bg-primary" style="width: 29.15%;"></div></div>
+              </div>
+
+              <div class="mb-3">
+                <div class="d-flex justify-content-between small fw-bold mb-1">
+                  <span>2. Chest Pain Type (cp)</span>
+                  <span class="text-primary">22.51%</span>
+                </div>
+                <div class="progress" style="height: 7px;"><div class="progress-bar bg-primary" style="width: 22.51%;"></div></div>
+              </div>
+
+              <div class="mb-3">
+                <div class="d-flex justify-content-between small fw-bold mb-1">
+                  <span>3. Max Heart Rate Achieved (thalach)</span>
+                  <span class="text-primary">9.60%</span>
+                </div>
+                <div class="progress" style="height: 7px;"><div class="progress-bar bg-primary" style="width: 9.60%;"></div></div>
+              </div>
+
+              <div class="mb-3">
+                <div class="d-flex justify-content-between small fw-bold mb-1">
+                  <span>4. ST Depression (oldpeak)</span>
+                  <span class="text-primary">6.79%</span>
+                </div>
+                <div class="progress" style="height: 7px;"><div class="progress-bar bg-primary" style="width: 6.79%;"></div></div>
+              </div>
+
+              <div class="mb-3">
+                <div class="d-flex justify-content-between small fw-bold mb-1">
+                  <span>5. Fluoroscopy Major Vessels (ca_1)</span>
+                  <span class="text-primary">5.73%</span>
+                </div>
+                <div class="progress" style="height: 7px;"><div class="progress-bar bg-primary" style="width: 5.73%;"></div></div>
+              </div>
+
+              <div class="mb-2">
+                <div class="d-flex justify-content-between small fw-bold mb-1">
+                  <span>6. Patient Age</span>
+                  <span class="text-primary">5.62%</span>
+                </div>
+                <div class="progress" style="height: 7px;"><div class="progress-bar bg-primary" style="width: 5.62%;"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 6: Limitations & Future Work -->
+      <div class="card-medical p-4 mb-4">
+        <h5 class="fw-bold text-primary mb-3"><i class="bi bi-compass me-2"></i> 8. Research Limitations &amp; Future Directions</h5>
+        <div class="row g-4">
+          <div class="col-md-6">
+            <h6 class="fw-bold text-secondary">Documented Limitations</h6>
+            <ul class="text-muted small ps-3 mb-0">
+              <li><strong>Sample Size:</strong> The Cleveland database contains 303 records. While a foundational benchmark in medical ML, larger diverse cohorts are necessary for clinical deployment.</li>
+              <li><strong>Binary Formulation:</strong> The current model formulates disease prediction as binary presence/absence rather than multi-class staging of cardiovascular disease severity.</li>
+              <li><strong>No External Cohort Validation:</strong> Evaluation was performed on cross-validation and test partitions of the Cleveland dataset without external multicenter hospital validation.</li>
+            </ul>
+          </div>
+          <div class="col-md-6">
+            <h6 class="fw-bold text-secondary">Future Work</h6>
+            <ul class="text-muted small ps-3 mb-0">
+              <li><strong>Multiclass Severity Staging:</strong> Extending the classification to predict disease severity across classes 1, 2, 3, and 4.</li>
+              <li><strong>Multimodal Clinical Integration:</strong> Incorporating additional lifestyle factors, lipid sub-fractions, and raw 12-lead ECG waveform signals.</li>
+              <li><strong>Explainable AI (XAI):</strong> Implementing SHAP (Shapley Additive Explanations) for patient-specific feature attribution alongside global model importances.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Medical Disclaimer -->
+      <div class="medical-disclaimer-banner">
+        <i class="bi bi-shield-exclamation disclaimer-icon"></i>
+        <div>
+          <strong>Clinical Research Notice:</strong>
+          <p class="mb-0 mt-1">
+            The performance metrics, confusion matrices, and ROC statistics documented above reflect offline experimental findings on the UCI Cleveland dataset. 
+            This application is designed for educational and decision-support purposes and must not replace professional clinical diagnostic evaluation.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer-medical py-3 text-center small text-muted">
+    <div class="container">
+      HeartRisk Prediction &copy; 2026. For clinical decision-support and educational purposes only.
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/research.js"></script>
+</body>
+</html>

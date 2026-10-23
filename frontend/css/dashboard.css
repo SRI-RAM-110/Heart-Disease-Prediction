@@ -1,0 +1,103 @@
+/* ==========================================================
+   HEARTRISK PREDICTION - DARK THEMED DASHBOARDS & ANALYTICS
+   ========================================================== */
+
+.stat-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  gap: 1.35rem;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(56, 189, 248, 0.25);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.stat-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.65rem;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stat-icon.primary { 
+  background-color: rgba(56, 189, 248, 0.12); 
+  color: #38bdf8; 
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+}
+
+.stat-icon.danger { 
+  background-color: rgba(248, 113, 113, 0.12); 
+  color: #f87171; 
+  box-shadow: 0 0 14px rgba(248, 113, 113, 0.25);
+}
+
+.stat-icon.success { 
+  background-color: rgba(52, 211, 153, 0.12); 
+  color: #34d399; 
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.25);
+}
+
+.stat-icon.warning { 
+  background-color: rgba(251, 191, 36, 0.12); 
+  color: #fbbf24; 
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.25);
+}
+
+.stat-info .stat-value {
+  font-size: 2rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.1;
+  margin-bottom: 0.25rem;
+  letter-spacing: -0.02em;
+}
+
+.stat-info .stat-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* System Health Indicator Dots */
+.status-indicator-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.status-dot.online {
+  background-color: #10b981;
+  box-shadow: 0 0 10px #10b981, 0 0 0 3px rgba(16, 185, 129, 0.25);
+}
+
+.status-dot.degraded {
+  background-color: #f59e0b;
+  box-shadow: 0 0 10px #f59e0b, 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+
+.status-dot.offline {
+  background-color: #ef4444;
+  box-shadow: 0 0 10px #ef4444, 0 0 0 3px rgba(239, 68, 68, 0.25);
+}

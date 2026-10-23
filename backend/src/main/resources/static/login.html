@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In | HeartRisk Prediction</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-medical">
+    <div class="container">
+      <a class="navbar-brand" href="/">
+        <div class="brand-icon">
+          <i class="bi bi-heart-pulse-fill"></i>
+        </div>
+        <span>HeartRisk</span><span class="text-primary fw-normal">Prediction</span>
+      </a>
+      <div class="ms-auto">
+        <a href="/prediction.html" class="btn btn-sm btn-outline-primary me-2">Guest Prediction</a>
+        <a href="/register.html" class="btn btn-sm btn-primary">Create Account</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="auth-wrapper">
+    <div class="auth-card animate-fade-in">
+      <div class="auth-header">
+        <div class="auth-icon">
+          <i class="bi bi-lock-fill"></i>
+        </div>
+        <h2 class="auth-title">Welcome Back</h2>
+        <p class="auth-subtitle">Sign in to access your clinical dashboard & history</p>
+      </div>
+
+      <div class="auth-body">
+        <!-- Error alert container -->
+        <div id="auth-alert-container"></div>
+
+        <!-- Demo Credentials Box -->
+        <div class="demo-credentials-box">
+          <div class="demo-title">
+            <span><i class="bi bi-key-fill text-warning me-1"></i> Quick Demo Access</span>
+            <span class="badge bg-secondary">Pre-configured</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <strong class="text-white">Clinical User:</strong>
+              <div class="small" style="color: #cbd5e1;">user@heartrisk.com &bull; <code class="text-primary">User@12345</code></div>
+            </div>
+            <button type="button" class="btn-demo-fill" id="btn-demo-user">Fill User</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <strong class="text-white">Administrator:</strong>
+              <div class="small" style="color: #cbd5e1;">admin@heartrisk.com &bull; <code class="text-primary">Admin@12345</code></div>
+            </div>
+            <button type="button" class="btn-demo-fill" id="btn-demo-admin">Fill Admin</button>
+          </div>
+        </div>
+
+        <form id="login-form">
+          <div class="mb-3">
+            <label for="email" class="form-label">Email Address</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+              <input type="email" class="form-control" id="email" placeholder="name@domain.com" required autocomplete="email">
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label for="password" class="form-label">Password</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-key"></i></span>
+              <input type="password" class="form-control" id="password" placeholder="••••••••" required autocomplete="current-password">
+            </div>
+          </div>
+
+          <button type="submit" id="btn-submit-login" class="btn btn-primary w-100 py-2 mb-3">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+          </button>
+
+          <div class="text-center small text-muted">
+            Don't have an account? <a href="/register.html" class="fw-bold">Register here</a>
+          </div>
+          <div class="text-center small text-muted mt-2">
+            Or perform a <a href="/prediction.html" class="fw-bold">Guest Prediction</a> without signing in.
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer-medical py-3 text-center small text-muted">
+    <div class="container">
+      HeartRisk Prediction &copy; 2026. For clinical decision-support and educational purposes only.
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // If already logged in, forward to dashboard
+      if (Auth.isAuthenticated()) {
+        window.location.href = '/dashboard.html';
+        return;
+      }
+
+      const emailInput = document.getElementById('email');
+      const passwordInput = document.getElementById('password');
+      const form = document.getElementById('login-form');
+      const btnSubmit = document.getElementById('btn-submit-login');
+      const alertContainer = document.getElementById('auth-alert-container');
+
+      // Demo buttons
+      document.getElementById('btn-demo-user').addEventListener('click', () => {
+        emailInput.value = 'user@heartrisk.com';
+        passwordInput.value = 'User@12345';
+      });
+
+      document.getElementById('btn-demo-admin').addEventListener('click', () => {
+        emailInput.value = 'admin@heartrisk.com';
+        passwordInput.value = 'Admin@12345';
+      });
+
+      // Submit
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        alertContainer.innerHTML = '';
+        btnSubmit.disabled = true;
+        btnSubmit.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>Authenticating...`;
+
+        try {
+          const resp = await Auth.login(emailInput.value.trim(), passwordInput.value);
+          if (resp.role === 'ROLE_ADMIN') {
+            window.location.href = '/admin/dashboard.html';
+          } else {
+            window.location.href = '/dashboard.html';
+          }
+        } catch (err) {
+          alertContainer.innerHTML = `
+            <div class="alert alert-danger py-2 small" role="alert">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i> ${err.message || 'Invalid email or password.'}
+            </div>
+          `;
+          btnSubmit.disabled = false;
+          btnSubmit.innerHTML = `<i class="bi bi-box-arrow-in-right me-1"></i> Sign In`;
+        }
+      });
+    });
+  </script>
+</body>
+</html>

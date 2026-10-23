@@ -1,0 +1,242 @@
+/* ==========================================================
+   HEARTRISK PREDICTION - DARK THEMED PREDICTION FORM & RESULT
+   ========================================================== */
+
+/* Section headers */
+.form-section-header {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding-bottom: 0.85rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 2px solid var(--border-color);
+}
+
+.form-section-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background-color: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.15);
+}
+
+.form-section-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--secondary);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.form-section-badge {
+  font-size: 0.75rem;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  font-weight: 600;
+}
+
+/* Field input enhancements */
+.input-unit {
+  background-color: #121927;
+  border: 1px solid #2d3b55;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.field-help-icon {
+  color: var(--text-light);
+  cursor: help;
+  font-size: 0.9rem;
+  margin-left: 0.4rem;
+  transition: color var(--transition-fast);
+}
+
+.field-help-icon:hover {
+  color: var(--primary);
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+}
+
+/* Review Step Modal */
+.review-modal-body {
+  padding: 1.75rem;
+  background-color: #111827;
+}
+
+.review-param-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.92rem;
+}
+
+.review-param-item:last-child {
+  border-bottom: none;
+}
+
+.review-param-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.review-param-value {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Result Page Styling */
+.result-banner {
+  border-radius: var(--radius-lg);
+  padding: 3rem 2rem;
+  text-align: center;
+  margin-bottom: 2.25rem;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+}
+
+.result-banner.high-risk {
+  background: radial-gradient(circle at 50% 20%, rgba(220, 38, 38, 0.25) 0%, rgba(15, 23, 42, 0.95) 100%);
+  border: 2px solid rgba(248, 113, 113, 0.45);
+  box-shadow: 0 0 35px rgba(220, 38, 38, 0.25);
+}
+
+.result-banner.low-risk {
+  background: radial-gradient(circle at 50% 20%, rgba(16, 185, 129, 0.22) 0%, rgba(15, 23, 42, 0.95) 100%);
+  border: 2px solid rgba(52, 211, 153, 0.45);
+  box-shadow: 0 0 35px rgba(16, 185, 129, 0.22);
+}
+
+.result-icon-large {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.high-risk .result-icon-large {
+  background-color: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+  border: 3px solid #f87171;
+  box-shadow: 0 0 25px rgba(239, 68, 68, 0.4);
+}
+
+.low-risk .result-icon-large {
+  background-color: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+  border: 3px solid #34d399;
+  box-shadow: 0 0 25px rgba(16, 185, 129, 0.4);
+}
+
+.result-headline {
+  font-size: 2.35rem;
+  font-weight: 900;
+  margin-bottom: 0.5rem;
+  letter-spacing: -0.03em;
+}
+
+.high-risk .result-headline {
+  color: #fca5a5;
+  text-shadow: 0 0 20px rgba(248, 113, 113, 0.4);
+}
+
+.low-risk .result-headline {
+  color: #86efac;
+  text-shadow: 0 0 20px rgba(52, 211, 153, 0.4);
+}
+
+.result-subhead {
+  font-size: 1.15rem;
+  color: #cbd5e1;
+  max-width: 550px;
+  margin: 0 auto 1.75rem auto;
+}
+
+/* Gauge / Probability Meter */
+.probability-gauge-container {
+  max-width: 340px;
+  margin: 0 auto;
+  background-color: #162032;
+  border: 1px solid var(--border-color);
+  padding: 1.5rem;
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.prob-meter-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.45rem;
+}
+
+.prob-meter-value {
+  font-size: 2.75rem;
+  font-weight: 900;
+  line-height: 1;
+  margin-bottom: 0.85rem;
+  letter-spacing: -0.02em;
+}
+
+.high-risk .prob-meter-value {
+  color: #f87171;
+  text-shadow: 0 0 16px rgba(248, 113, 113, 0.4);
+}
+
+.low-risk .prob-meter-value {
+  color: #34d399;
+  text-shadow: 0 0 16px rgba(52, 211, 153, 0.4);
+}
+
+.progress-risk {
+  height: 14px;
+  border-radius: 7px;
+  background-color: #0b0f19;
+  border: 1px solid #2d3b55;
+  overflow: hidden;
+}
+
+/* Feature importance bar inside result */
+.importance-bar-wrapper {
+  margin-bottom: 1.25rem;
+}
+
+.importance-bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 0.35rem;
+}
+
+.importance-progress {
+  height: 10px;
+  border-radius: 5px;
+  background-color: #0b0f19;
+  border: 1px solid #2d3b55;
+  overflow: hidden;
+}
+
+.importance-bar-fill {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  height: 100%;
+  border-radius: 5px;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+}

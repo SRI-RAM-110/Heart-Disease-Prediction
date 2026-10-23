@@ -1,0 +1,36 @@
+# Environment & secrets
+.env
+.env.local
+
+# Python / Flask
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+env/
+venv/
+.venv/
+
+# Java / Maven
+backend/target/
+*.class
+.mvn/
+*.jar
+*.war
+
+# IDE & Editor
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Frontend
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/

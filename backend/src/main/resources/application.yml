@@ -1,0 +1,37 @@
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: always
+    include-binding-errors: always
+    include-stacktrace: never
+
+spring:
+  application:
+    name: heartrisk-backend
+  data:
+    mongodb:
+      uri: ${SPRING_DATA_MONGODB_URI:${SPRING_MONGODB_URI:mongodb://localhost:27017/heartrisk_db}}
+      auto-index-creation: true
+  web:
+    resources:
+      static-locations: classpath:/static/,file:./frontend/
+
+app:
+  jwt:
+    # 256-bit base64/hex secret for development; override via JWT_SECRET environment variable in production
+    secret: ${JWT_SECRET:HeartRiskPredictionSecretKey2026MustBeAtLeast256BitsLongForHMACSHA256SecurityStandards}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 hours
+  flask:
+    url: ${FLASK_ML_URL:http://localhost:5000}
+    connect-timeout-ms: 5000
+    read-timeout-ms: 10000
+  model:
+    name: ${MODEL_NAME:Gradient Boosting}
+    version: ${MODEL_VERSION:1.0}
+
+logging:
+  level:
+    root: INFO
+    com.heartrisk: DEBUG
+    org.springframework.data.mongodb: INFO
+    org.springframework.security: INFO
