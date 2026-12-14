@@ -1,9 +1,9 @@
 @echo off
-title HeartRisk Prediction - Service Stopper
+title Heart Disease Prediction - Service Stopper
 color 0C
 
 echo ===============================================================
-echo      HEARTRISK PREDICTION - STOPPING SERVICES
+echo      HEART DISEASE PREDICTION - STOPPING SERVICES
 echo ===============================================================
 echo.
 
@@ -18,5 +18,5 @@ for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":8080" ^| findstr "LISTENING
 )
 
 echo.
-echo All HeartRisk services have been stopped.
+echo All Heart Disease Prediction services have been stopped.
 timeout /t 2 /nobreak >nul

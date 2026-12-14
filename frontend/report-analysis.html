@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medical Report Analysis | Heart Disease Prediction</title>
+  <meta name="description" content="Upload medical reports, lab documents, and clinical ECG tests for automated OCR extraction and AI-driven cardiovascular risk assessment.">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <!-- Application Stylesheets (No inline CSS) -->
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/prediction.css">
+  <link rel="stylesheet" href="/css/report.css">
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-medical">
+    <div class="container">
+      <a class="navbar-brand" href="/">
+        <div class="brand-icon">
+          <i class="bi bi-heart-pulse-fill"></i>
+        </div>
+        <span>Heart Disease</span><span class="text-primary fw-normal">Prediction</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="navbarMain">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4">
+          <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-house me-1"></i> Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="/prediction.html"><i class="bi bi-activity me-1"></i> Manual Prediction</a></li>
+          <li class="nav-item"><a class="nav-link active" href="/report-analysis.html"><i class="bi bi-file-earmark-medical me-1"></i> Medical Report Analysis</a></li>
+          <li class="nav-item"><a class="nav-link" href="/research.html"><i class="bi bi-journal-medical me-1"></i> Research & Models</a></li>
+        </ul>
+
+        <ul class="navbar-nav ms-auto align-items-lg-center" id="navbar-auth-section"></ul>
+      </div>
+    </div>
+  </nav>
+
+  <main class="py-5">
+    <div class="container">
+      
+      <!-- Page Header -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+        <div>
+          <span class="badge bg-primary-subtle text-primary fw-bold px-3 py-1 rounded-pill mb-2">
+            Clinical Document Intelligence
+          </span>
+          <h1 class="h2 fw-bold text-white mb-1">Medical Report Extraction & Risk Assessment</h1>
+          <p class="text-muted small mb-0">Upload cardiology summaries, lab tests, or scanned reports. OCR & NLP extract biomarkers for human review before ML inference.</p>
+        </div>
+        
+        <!-- Sample Demonstration Triggers -->
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-outline-info" id="btn-sample-pdf" title="Preload a synthetic cardiology consultation panel for testing">
+            <i class="bi bi-file-earmark-check me-1"></i> Load Demo Report
+          </button>
+        </div>
+      </div>
+
+      <!-- Alert Container -->
+      <div id="alert-container"></div>
+
+      <!-- Workflow Stepper -->
+      <div class="workflow-stepper">
+        <div class="step-node active" id="step-node-upload">
+          <div class="step-circle"><i class="bi bi-cloud-arrow-up"></i></div>
+          <div class="step-text">1. Upload Document</div>
+        </div>
+        <div class="step-node" id="step-node-review">
+          <div class="step-circle"><i class="bi bi-clipboard2-check"></i></div>
+          <div class="step-text">2. Review & Verify</div>
+        </div>
+        <div class="step-node" id="step-node-predict">
+          <div class="step-circle"><i class="bi bi-activity"></i></div>
+          <div class="step-text">3. AI Evaluation</div>
+        </div>
+      </div>
+
+      <!-- Step 1: Upload Section -->
+      <section id="upload-section">
+        <div class="card-medical p-4 p-md-5">
+          
+          <!-- Dropzone -->
+          <div class="upload-dropzone" id="report-dropzone" tabindex="0" role="button" aria-label="Drop medical report files here or press Enter to browse">
+            <div class="dropzone-icon-wrapper">
+              <i class="bi bi-file-earmark-arrow-up"></i>
+            </div>
+            <h2 class="h5 fw-bold text-white mb-2">Drag and drop your medical report here</h2>
+            <p class="text-muted small mb-3">or browse from your local device to initiate clinical extraction</p>
+            
+            <button type="button" class="btn btn-primary px-4 py-2 mb-3" id="btn-browse-file">
+              <i class="bi bi-folder2-open me-2"></i> Browse Files
+            </button>
+            <input type="file" id="report-file-input" class="d-none" accept=".pdf,.docx,.doc,.jpg,.jpeg,.png">
+
+            <div class="mt-3">
+              <span class="format-pill"><i class="bi bi-filetype-pdf me-1"></i> PDF</span>
+              <span class="format-pill"><i class="bi bi-filetype-docx me-1"></i> DOCX</span>
+              <span class="format-pill"><i class="bi bi-filetype-doc me-1"></i> DOC</span>
+              <span class="format-pill"><i class="bi bi-filetype-jpg me-1"></i> JPG / JPEG</span>
+              <span class="format-pill"><i class="bi bi-filetype-png me-1"></i> PNG</span>
+              <span class="format-pill text-info"><i class="bi bi-shield-lock me-1"></i> Max 12 MB</span>
+            </div>
+          </div>
+
+          <!-- File Selected Preview Card -->
+          <div class="file-preview-card d-none" id="file-preview-group">
+            <div class="file-info-group">
+              <div class="file-icon-badge">
+                <i class="bi bi-file-earmark-medical"></i>
+              </div>
+              <div>
+                <div class="file-name-text" id="preview-filename">document.pdf</div>
+                <div class="text-muted small" id="preview-filesize">0 KB</div>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-discard-file">
+                <i class="bi bi-x-lg me-1"></i> Discard
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-start-extraction">
+                <i class="bi bi-cpu me-1"></i> Extract Biomarkers
+              </button>
+            </div>
+          </div>
+
+          <!-- Privacy & Processing Notice -->
+          <div class="mt-4 p-3 bg-subtle rounded border border-secondary border-opacity-10">
+            <div class="d-flex gap-3 align-items-start">
+              <i class="bi bi-shield-check text-success fs-4"></i>
+              <div class="small text-muted">
+                <strong class="text-white">Clinical Privacy & Local Processing Guarantee:</strong> 
+                Medical documents are parsed locally within our secure backend pipeline. No clinical documents are transmitted to third-party public AI providers. Files are analyzed strictly in-memory or in ephemeral storage and discarded immediately after parameter extraction.
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Processing State Card -->
+      <section id="processing-section" class="d-none">
+        <div class="processing-card">
+          <div class="processing-spinner"></div>
+          <h2 class="h4 fw-bold text-white mb-2">Analyzing Medical Document...</h2>
+          <p class="text-muted small mb-3">Our extraction engine is reading digital text, executing Tesseract OCR if scanned, and normalizing clinical biomarkers to the Cleveland 13/18 schema.</p>
+          <div class="d-inline-flex align-items-center gap-2 px-3 py-1 bg-surface-elevated rounded border border-secondary border-opacity-25 text-info small">
+            <i class="bi bi-activity"></i> Unit conversions & range validation in progress...
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: Review & Verification Section -->
+      <section id="review-section" class="d-none">
+        
+        <!-- Summary Stats Bar -->
+        <div class="review-stats-bar">
+          <div class="stat-item">
+            <div class="stat-label">Parameters Extracted</div>
+            <div class="stat-value" id="stat-fields-count">0 / 13</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Cleveland Schema Completion</div>
+            <div class="stat-value text-primary" id="stat-completion-rate">0%</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Quality Status</div>
+            <div id="stat-quality-badge" class="badge bg-success-subtle text-success fw-bold">Verification Needed</div>
+          </div>
+        </div>
+
+        <!-- Extraction Warnings Box -->
+        <div class="extraction-warnings-box d-none" id="extraction-warnings-box">
+          <div class="fw-bold text-warning mb-2 d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> Extraction & Normalization Notes
+          </div>
+          <ul class="list-unstyled mb-0" id="warnings-list"></ul>
+        </div>
+
+        <!-- Review Form -->
+        <div class="card-medical p-4 p-md-5 mb-4">
+          <form id="extraction-review-form" novalidate>
+            
+            <!-- Patient Demographics Section -->
+            <div class="form-section-header">
+              <div class="form-section-icon"><i class="bi bi-person-badge"></i></div>
+              <h2 class="form-section-title">Patient Demographics</h2>
+              <span class="form-section-badge">Required</span>
+            </div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-md-6">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Patient Name or De-identified ID</div>
+                      <div class="param-meta">Clinical Identifier</div>
+                    </div>
+                    <span class="badge-extracted" id="badge-patientName">Extracted</span>
+                  </div>
+                  <input type="text" class="form-control" id="field-patientName" placeholder="e.g. John Doe / Pt-8041">
+                  <div class="param-note d-none" id="note-patientName"></div>
+                </div>
+              </div>
+
+              <div class="col-md-3">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Age</div>
+                      <div class="param-meta">Years (1 - 120)</div>
+                    </div>
+                    <span class="badge-missing" id="badge-age">Missing</span>
+                  </div>
+                  <input type="number" class="form-control" id="field-age" min="1" max="120" step="1" required>
+                  <div class="param-note d-none" id="note-age"></div>
+                </div>
+              </div>
+
+              <div class="col-md-3">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Biological Sex</div>
+                      <div class="param-meta">Cleveland Encoding</div>
+                    </div>
+                    <span class="badge-missing" id="badge-sex">Missing</span>
+                  </div>
+                  <select class="form-select" id="field-sex" required>
+                    <option value="">Select Sex</option>
+                    <option value="1">1: Male</option>
+                    <option value="0">0: Female</option>
+                  </select>
+                  <div class="param-note d-none" id="note-sex"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Vitals & Labs Section -->
+            <div class="form-section-header">
+              <div class="form-section-icon"><i class="bi bi-droplet-half"></i></div>
+              <h2 class="form-section-title">Vitals & Laboratory Biomarkers</h2>
+              <span class="form-section-badge">Required</span>
+            </div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Resting Blood Pressure (trestbps)</div>
+                      <div class="param-meta">Admission Systolic (mm Hg)</div>
+                    </div>
+                    <span class="badge-missing" id="badge-trestbps">Missing</span>
+                  </div>
+                  <div class="input-group">
+                    <input type="number" class="form-control" id="field-trestbps" min="50" max="300" step="1" required>
+                    <span class="input-group-text input-unit">mm Hg</span>
+                  </div>
+                  <div class="param-note d-none" id="note-trestbps"></div>
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Serum Cholesterol (chol)</div>
+                      <div class="param-meta">Total Serum (mg/dl)</div>
+                    </div>
+                    <span class="badge-missing" id="badge-chol">Missing</span>
+                  </div>
+                  <div class="input-group">
+                    <input type="number" class="form-control" id="field-chol" min="50" max="700" step="0.1" required>
+                    <span class="input-group-text input-unit">mg/dl</span>
+                  </div>
+                  <div class="param-note d-none" id="note-chol"></div>
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Fasting Blood Sugar (fbs)</div>
+                      <div class="param-meta">&gt; 120 mg/dl</div>
+                    </div>
+                    <span class="badge-missing" id="badge-fbs">Missing</span>
+                  </div>
+                  <select class="form-select" id="field-fbs" required>
+                    <option value="">Select Fasting Sugar</option>
+                    <option value="0">0: False (&le; 120 mg/dl)</option>
+                    <option value="1">1: True (&gt; 120 mg/dl)</option>
+                  </select>
+                  <div class="param-note d-none" id="note-fbs"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cardiac Symptoms & Electrocardiography -->
+            <div class="form-section-header">
+              <div class="form-section-icon"><i class="bi bi-heart-pulse"></i></div>
+              <h2 class="form-section-title">Symptoms & Electrocardiography</h2>
+              <span class="form-section-badge">Required</span>
+            </div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-md-6">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Chest Pain Type (cp)</div>
+                      <div class="param-meta">Symptom Classification</div>
+                    </div>
+                    <span class="badge-missing" id="badge-cp">Missing</span>
+                  </div>
+                  <select class="form-select" id="field-cp" required>
+                    <option value="">Select Chest Pain Type</option>
+                    <option value="1">1: Typical Angina</option>
+                    <option value="2">2: Atypical Angina</option>
+                    <option value="3">3: Non-Anginal Pain</option>
+                    <option value="4">4: Asymptomatic</option>
+                  </select>
+                  <div class="param-note d-none" id="note-cp"></div>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Resting Electrocardiogram (restecg)</div>
+                      <div class="param-meta">Resting ECG Results</div>
+                    </div>
+                    <span class="badge-missing" id="badge-restecg">Missing</span>
+                  </div>
+                  <select class="form-select" id="field-restecg" required>
+                    <option value="">Select ECG Findings</option>
+                    <option value="0">0: Normal</option>
+                    <option value="1">1: ST-T Wave Abnormality</option>
+                    <option value="2">2: Left Ventricular Hypertrophy (LVH)</option>
+                  </select>
+                  <div class="param-note d-none" id="note-restecg"></div>
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Max Heart Rate Achieved (thalach)</div>
+                      <div class="param-meta">Exercise Stress Peak (bpm)</div>
+                    </div>
+                    <span class="badge-missing" id="badge-thalach">Missing</span>
+                  </div>
+                  <div class="input-group">
+                    <input type="number" class="form-control" id="field-thalach" min="40" max="260" step="1" required>
+                    <span class="input-group-text input-unit">bpm</span>
+                  </div>
+                  <div class="param-note d-none" id="note-thalach"></div>
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Exercise-Induced Angina (exang)</div>
+                      <div class="param-meta">During Stress Test</div>
+                    </div>
+                    <span class="badge-missing" id="badge-exang">Missing</span>
+                  </div>
+                  <select class="form-select" id="field-exang" required>
+                    <option value="">Select Angina Status</option>
+                    <option value="0">0: No (Absent)</option>
+                    <option value="1">1: Yes (Present)</option>
+                  </select>
+                  <div class="param-note d-none" id="note-exang"></div>
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">ST Depression (oldpeak)</div>
+                      <div class="param-meta">Exercise Induced (mm)</div>
+                    </div>
+                    <span class="badge-missing" id="badge-oldpeak">Missing</span>
+                  </div>
+                  <div class="input-group">
+                    <input type="number" class="form-control" id="field-oldpeak" min="0" max="12" step="0.1" required>
+                    <span class="input-group-text input-unit">mm</span>
+                  </div>
+                  <div class="param-note d-none" id="note-oldpeak"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cardiac Imaging & Scintigraphy Section -->
+            <div class="form-section-header">
+              <div class="form-section-icon"><i class="bi bi-camera-reels"></i></div>
+              <h2 class="form-section-title">Cardiac Imaging & Fluoroscopy</h2>
+              <span class="form-section-badge">Required</span>
+            </div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Peak ST Segment Slope (slope)</div>
+                      <div class="param-meta">Exercise Stress Slope</div>
+                    </div>
+                    <span class="badge-missing" id="badge-slope">Missing</span>
+                  </div>
+                  <select class="form-select" id="field-slope" required>
+                    <option value="">Select Slope</option>
+                    <option value="1">1: Upsloping</option>
+                    <option value="2">2: Flat (Horizontal)</option>
+                    <option value="3">3: Downsloping</option>
+                  </select>
+                  <div class="param-note d-none" id="note-slope"></div>
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Fluoroscopy Major Vessels (ca)</div>
+                      <div class="param-meta">Colored Vessels (0 - 3 or ?)</div>
+                    </div>
+                    <span class="badge-missing" id="badge-ca">Missing</span>
+                  </div>
+                  <select class="form-select" id="field-ca" required>
+                    <option value="">Select Vessels</option>
+                    <option value="0">0 Vessels</option>
+                    <option value="1">1 Vessel</option>
+                    <option value="2">2 Vessels</option>
+                    <option value="3">3 Vessels</option>
+                    <option value="?">? Unknown / Missing</option>
+                  </select>
+                  <div class="param-note d-none" id="note-ca"></div>
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <div class="param-card">
+                  <div class="param-card-header">
+                    <div>
+                      <div class="param-label">Thallium Scintigraphy (thal)</div>
+                      <div class="param-meta">Myocardial Perfusion Status</div>
+                    </div>
+                    <span class="badge-missing" id="badge-thal">Missing</span>
+                  </div>
+                  <select class="form-select" id="field-thal" required>
+                    <option value="">Select Thallium Status</option>
+                    <option value="3">3: Normal</option>
+                    <option value="6">6: Fixed Defect</option>
+                    <option value="7">7: Reversible Defect</option>
+                    <option value="?">? Unknown / Missing</option>
+                  </select>
+                  <div class="param-note d-none" id="note-thal"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mandatory Research Disclaimer Note -->
+            <div class="p-3 bg-subtle rounded border border-secondary border-opacity-10 mb-4">
+              <div class="d-flex gap-2">
+                <i class="bi bi-info-circle text-info mt-1"></i>
+                <div class="small text-muted">
+                  <strong class="text-white">Clinical Review Confirmation:</strong> 
+                  Please confirm that the extracted parameters faithfully reflect the source patient records. In accordance with clinical safety principles, AI prediction will not execute until all mandatory biomarkers are reviewed.
+                </div>
+              </div>
+            </div>
+
+            <!-- Actions Bar -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+              <button type="button" class="btn btn-outline-secondary" id="btn-cancel-review">
+                <i class="bi bi-arrow-left me-1"></i> Discard & Upload New Report
+              </button>
+
+              <button type="submit" class="btn btn-primary px-4 py-2" id="btn-run-prediction">
+                <i class="bi bi-shield-check me-2"></i> Run AI Risk Assessment
+              </button>
+            </div>
+
+          </form>
+        </div>
+
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer-medical py-4 mt-auto">
+    <div class="container text-center text-muted small">
+      <div class="mb-2">
+        <span>&copy; 2026 Heart Disease Prediction System. Final Year Engineering Project.</span>
+      </div>
+      <div>
+        <span>AI Research Prototype grounded on Cleveland Heart Disease Database. Not a replacement for professional clinical judgment.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/report-analysis.js"></script>
+</body>
+</html>

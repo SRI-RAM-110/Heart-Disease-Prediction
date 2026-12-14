@@ -1,5 +1,5 @@
 /**
- * Authentication and Session Management for HeartRisk Prediction
+ * Authentication and Session Management for Heart Disease Prediction
  */
 
 const Auth = {
@@ -52,12 +52,6 @@ const Auth = {
     return response;
   },
 
-  async demoLogin(role = 'USER') {
-    const response = await ApiClient.post('/auth/demo-login', { role });
-    this.setSession(response);
-    return response;
-  },
-
   logout() {
     this.clearSession();
     window.location.href = '/login.html';
@@ -80,6 +74,16 @@ const Auth = {
     return true;
   },
 
+  escapeHtml(text) {
+    if (text === null || text === undefined) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
   renderNavbar() {
     const navContainer = document.getElementById('navbar-auth-section');
     if (!navContainer) return;
@@ -89,6 +93,8 @@ const Auth = {
     const admin = this.isAdmin();
 
     if (isAuth && user) {
+      const safeFirstName = this.escapeHtml((user.name || 'User').split(' ')[0]);
+      const safeEmail = this.escapeHtml(user.email || '');
       navContainer.innerHTML = `
         <li class="nav-item">
           <a class="nav-link" href="/dashboard.html">
@@ -115,10 +121,10 @@ const Auth = {
         <li class="nav-item dropdown ms-lg-2">
           <a class="btn btn-sm btn-outline-primary dropdown-toggle d-flex align-items-center gap-1" href="#" id="userMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="bi bi-person-circle"></i>
-            <span class="d-none d-md-inline">${user.name.split(' ')[0]}</span>
+            <span class="d-none d-md-inline">${safeFirstName}</span>
           </a>
           <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="userMenu">
-            <li class="dropdown-header text-truncate" style="max-width: 200px;">${user.email}</li>
+            <li class="dropdown-header text-truncate" style="max-width: 200px;">${safeEmail}</li>
             <li><a class="dropdown-item" href="/profile.html"><i class="bi bi-person me-2"></i>My Profile</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item text-danger" href="#" onclick="Auth.logout()"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</a></li>

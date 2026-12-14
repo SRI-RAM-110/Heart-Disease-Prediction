@@ -1,5 +1,5 @@
 /**
- * Centralized API Client for HeartRisk Prediction
+ * Centralized API Client for Heart Disease Prediction
  */
 const API_BASE = '/api';
 
@@ -8,7 +8,28 @@ class ApiClient {
     return localStorage.getItem('heartrisk_token');
   }
 
-  static getHeaders(customHeaders = {}) {
+  static setGuestToken(predictionId, token) {
+    if (!predictionId || !token) return;
+    try {
+      const map = JSON.parse(sessionStorage.getItem('hdp_guest_tokens') || '{}');
+      map[predictionId] = token;
+      sessionStorage.setItem('hdp_guest_tokens', JSON.stringify(map));
+    } catch (e) {
+      console.warn('Could not store guest token:', e);
+    }
+  }
+
+  static getGuestToken(predictionId) {
+    if (!predictionId) return null;
+    try {
+      const map = JSON.parse(sessionStorage.getItem('hdp_guest_tokens') || '{}');
+      return map[predictionId] || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  static getHeaders(customHeaders = {}, endpoint = '') {
     const headers = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -20,12 +41,20 @@ class ApiClient {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
+    const match = endpoint.match(/^\/predictions\/([^\/?]+)/);
+    if (match && match[1] && !headers['X-Guest-Token']) {
+      const guestToken = this.getGuestToken(match[1]);
+      if (guestToken) {
+        headers['X-Guest-Token'] = guestToken;
+      }
+    }
+
     return headers;
   }
 
   static async request(endpoint, options = {}) {
     const url = `${API_BASE}${endpoint}`;
-    const headers = this.getHeaders(options.headers);
+    const headers = this.getHeaders(options.headers, endpoint);
 
     const config = {
       ...options,
@@ -108,7 +137,7 @@ class ApiClient {
     const blobUrl = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = blobUrl;
-    a.download = `HeartRisk_Report_${predictionId.substring(0, 8)}.pdf`;
+    a.download = `HeartDisease_Report_${predictionId}.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

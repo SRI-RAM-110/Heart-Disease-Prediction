@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Research & Model Analysis | HeartRisk Prediction</title>
+  <title>Research & Model Analysis | Heart Disease Prediction</title>
   <meta name="description" content="Empirical machine learning research methodology, multi-model comparative evaluation, and Gradient Boosting analysis.">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +24,7 @@
         <div class="brand-icon">
           <i class="bi bi-heart-pulse-fill"></i>
         </div>
-        <span>HeartRisk</span><span class="text-primary fw-normal">Prediction</span>
+        <span>Heart Disease</span><span class="text-primary fw-normal">Prediction</span>
       </a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
         <span class="navbar-toggler-icon"></span>
@@ -33,9 +33,11 @@
       <div class="collapse navbar-collapse" id="navbarMain">
         <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4">
           <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-house me-1"></i> Home</a></li>
-          <li class="nav-item"><a class="nav-link" href="/prediction.html"><i class="bi bi-activity me-1"></i> Prediction</a></li>
+          <li class="nav-item"><a class="nav-link" href="/prediction.html"><i class="bi bi-activity me-1"></i> Manual Prediction</a></li>
+          <li class="nav-item"><a class="nav-link" href="/report-analysis.html"><i class="bi bi-file-earmark-medical me-1"></i> Medical Report Analysis</a></li>
           <li class="nav-item"><a class="nav-link active" href="/research.html"><i class="bi bi-journal-medical me-1"></i> Research & Models</a></li>
         </ul>
+
 
         <ul class="navbar-nav ms-auto align-items-lg-center" id="navbar-auth-section"></ul>
       </div>
@@ -71,8 +73,7 @@
               predictive classifier for clinical decision-support systems.
             </p>
             <p class="text-muted small mb-0">
-              In clinical settings, minimizing <strong>False Negatives</strong> (missed disease cases) is paramount. Gradient Boosting was identified as the optimal 
-              algorithm, delivering the highest recall/sensitivity (<strong>96.43%</strong>) and overall accuracy (<strong>90.16%</strong>).
+              In clinical settings, minimizing <strong>False Negatives</strong> (missed disease cases) is paramount. In the baseline notebook experiment, untuned Gradient Boosting (<code>max_depth=3, n_estimators=100</code>) achieved <strong>96.43%</strong> recall and <strong>90.16%</strong> accuracy on the 61-sample test split. The deployed artifact is the <code>GridSearchCV</code>-selected model (<code>max_depth=2, n_estimators=50</code>, 5-fold CV accuracy <strong>80.11%</strong>, decision threshold <strong>0.50</strong>); independent held-out re-evaluation is pending availability of the original <code>cleveland.csv</code> file.
             </p>
           </div>
         </div>
@@ -99,8 +100,8 @@
             <h5 class="fw-bold text-primary mb-1"><i class="bi bi-bar-chart-steps me-2"></i> 3. Comparative Classifier Performance</h5>
             <p class="text-muted small mb-0">Empirical benchmark of the 6 supervised models evaluated on the identical 61-patient test partition.</p>
           </div>
-          <span class="badge bg-success-subtle text-success border border-success fw-bold px-3 py-2">
-            Top Classifier: Gradient Boosting (90.16%)
+          <span class="badge bg-info-subtle text-info border border-info fw-bold px-3 py-2">
+            Baseline Best: Untuned GBT (90.16%) | Deployed: Tuned GBT (CV 80.11%)
           </span>
         </div>
 
@@ -159,7 +160,7 @@
                     <td>0.881</td>
                   </tr>
                   <tr class="table-primary fw-bold">
-                    <td>Gradient Boosting ★</td>
+                    <td>Gradient Boosting (Untuned Baseline) ★</td>
                     <td>90.16%</td>
                     <td>0.844</td>
                     <td>0.964</td>
@@ -321,7 +322,7 @@
   <!-- Footer -->
   <footer class="footer-medical py-3 text-center small text-muted">
     <div class="container">
-      HeartRisk Prediction &copy; 2026. For clinical decision-support and educational purposes only.
+      Heart Disease Prediction &copy; 2026. For clinical decision-support and educational purposes only.
     </div>
   </footer>
 

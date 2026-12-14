@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -42,7 +43,7 @@ public class AdminService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
 
-        if ("ROLE_ADMIN".equals(user.getRole()) && userRepository.findAll().stream().filter(u -> "ROLE_ADMIN".equals(u.getRole())).count() <= 1) {
+        if ("ROLE_ADMIN".equals(user.getRole()) && userRepository.countByRole("ROLE_ADMIN") <= 1) {
             throw new BadRequestException("Cannot delete the only remaining administrator account.");
         }
 
@@ -51,7 +52,7 @@ public class AdminService {
     }
 
     public Page<PredictionResponse> getAllPredictions(Pageable pageable) {
-        return predictionRepository.findAllByOrderByCreatedAtDesc(pageable)
+        return predictionRepository.findAll(pageable)
                 .map(this::mapToResponse);
     }
 
@@ -66,7 +67,7 @@ public class AdminService {
                 : 0.0;
 
         List<PredictionResponse> recent = predictionRepository
-                .findAllByOrderByCreatedAtDesc(PageRequest.of(0, 10))
+                .findAll(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt")))
                 .getContent().stream()
                 .map(this::mapToResponse)
                 .toList();
@@ -102,6 +103,11 @@ public class AdminService {
                 .modelName(entity.getModelName())
                 .modelVersion(entity.getModelVersion())
                 .isSaved(entity.getIsSaved())
+                .sourceType(entity.getSourceType() != null ? entity.getSourceType() : "MANUAL")
+                .sourceFilename(entity.getSourceFilename())
+                .extractionWarnings(entity.getExtractionWarnings())
+                .featureImportance(entity.getFeatureImportance())
+                .disclaimer(PredictionService.MEDICAL_DISCLAIMER)
                 .createdAt(entity.getCreatedAt())
                 .build();
     }

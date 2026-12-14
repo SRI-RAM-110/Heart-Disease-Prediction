@@ -16,12 +16,17 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/admin")
 @PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 public class AdminController {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "createdAt", "patientName", "probability", "prediction", "riskLevel"
+    );
 
     private final AdminService adminService;
     private final FlaskMlClient flaskMlClient;
@@ -44,8 +49,13 @@ public class AdminController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String direction) {
 
+        if (!ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw new com.heartrisk.exception.BadRequestException("Unsupported sort field: " + sortBy);
+        }
+
+        int boundedSize = Math.min(Math.max(size, 1), 100);
         Sort sort = direction.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
-        Pageable pageable = PageRequest.of(page, size, sort);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), boundedSize, sort);
 
         return ResponseEntity.ok(adminService.getAllPredictions(pageable));
     }

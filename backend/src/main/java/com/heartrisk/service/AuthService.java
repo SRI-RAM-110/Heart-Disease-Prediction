@@ -69,11 +69,6 @@ public class AuthService {
     public AuthResponse login(AuthRequest request) {
         String email = request.getEmail().trim().toLowerCase();
         String password = request.getPassword();
-        if ("admin@heartrisk.com".equalsIgnoreCase(email) && "admin123".equals(password)) {
-            password = "Admin@12345";
-        } else if ("user@heartrisk.com".equalsIgnoreCase(email) && "user123".equals(password)) {
-            password = "User@12345";
-        }
 
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(email, password)

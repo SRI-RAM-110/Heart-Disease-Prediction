@@ -80,4 +80,10 @@ public class PredictionRequest {
     private String thal;
 
     private Boolean saveToHistory;
+
+    private String sourceType; // "MANUAL" or "MEDICAL_REPORT"
+
+    private String sourceFilename; // original uploaded file name if any
+
+    private String extractionWarnings; // extraction notes or unmapped fields
 }

@@ -25,7 +25,9 @@ def test_model_info_endpoint(client):
     data = response.get_json()
     assert data["featureCount"] == 18
     assert len(data["featureImportances"]) == 18
-    assert data["researchMetrics"]["testAccuracy"] == 0.9016
+    assert data["decisionThreshold"] == 0.50
+    assert data["researchMetrics"]["gridSearchCvAccuracy"] == 0.8011
+    assert data["researchMetrics"]["baselineUntunedTestAccuracy"] == 0.9016
 
 def test_predict_high_risk_patient(client):
     high_risk_payload = {
@@ -108,3 +110,134 @@ def test_predict_validation_error_out_of_range(client):
     assert response.status_code == 400
     data = response.get_json()
     assert len(data["details"]) >= 4
+
+import io
+import fitz
+import docx
+
+def create_sample_pdf(text: str) -> bytes:
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((50, 72), text)
+    buf = doc.tobytes()
+    doc.close()
+    return buf
+
+def create_sample_docx(text: str) -> bytes:
+    doc = docx.Document()
+    for line in text.split("\n"):
+        doc.add_paragraph(line)
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+SAMPLE_CLINICAL_REPORT = """
+CARDIOLOGY CLINICAL SUMMARY REPORT
+Patient: John Doe    Age: 62 Years    Gender: Male
+Vitals & Labs:
+Blood Pressure: 145/88 mmHg
+Total Cholesterol: 242 mg/dL
+Fasting Blood Sugar: 110 mg/dL
+Resting ECG: Normal (Code 0)
+Max Heart Rate achieved: 132 bpm
+Chest Pain: Atypical Angina (Type 2)
+Exercise Induced Angina: No
+ST Depression (Oldpeak): 1.5 mm
+Slope of peak exercise ST segment: Flat (Type 2)
+Major vessels colored by fluoroscopy: 1 vessel
+Thallium Stress Test: Reversible defect (Type 7)
+"""
+
+def test_extract_report_pdf(client):
+    pdf_bytes = create_sample_pdf(SAMPLE_CLINICAL_REPORT)
+    data = {
+        "file": (io.BytesIO(pdf_bytes), "cardio_report.pdf")
+    }
+    response = client.post("/extract-report", data=data, content_type="multipart/form-data")
+    assert response.status_code == 200
+    res = response.get_json()
+    assert res["status"] == "SUCCESS"
+    assert res["filename"] == "cardio_report.pdf"
+    
+    extracted = res["extractedValues"]
+    assert extracted["age"] == 62
+    assert extracted["sex"] == 1
+    assert extracted["cp"] == 2
+    assert extracted["trestbps"] == 145
+    assert extracted["chol"] == 242
+    assert extracted["fbs"] == 0
+    assert extracted["restecg"] == 0
+    assert extracted["thalach"] == 132
+    assert extracted["exang"] == 0
+    assert extracted["oldpeak"] == 1.5
+    assert extracted["slope"] == 2
+    assert extracted["ca"] == "1"
+    assert extracted["thal"] == "7"
+    assert len(res["missingFields"]) == 0
+
+def test_extract_report_docx(client):
+    docx_bytes = create_sample_docx(SAMPLE_CLINICAL_REPORT)
+    data = {
+        "file": (io.BytesIO(docx_bytes), "cardio_report.docx")
+    }
+    response = client.post("/extract-report", data=data, content_type="multipart/form-data")
+    assert response.status_code == 200
+    res = response.get_json()
+    assert res["status"] == "SUCCESS"
+    assert res["filename"] == "cardio_report.docx"
+    assert res["extractedValues"]["age"] == 62
+    assert res["extractedValues"]["chol"] == 242
+
+def test_extract_report_unit_conversion(client):
+    report_mmol = """
+    Patient: Jane Smith    Age: 55    Gender: Female
+    Total Cholesterol: 5.2 mmol/L
+    Resting Blood Pressure: 130 mmHg
+    """
+    pdf_bytes = create_sample_pdf(report_mmol)
+    data = {"file": (io.BytesIO(pdf_bytes), "report_mmol.pdf")}
+    response = client.post("/extract-report", data=data, content_type="multipart/form-data")
+    assert response.status_code == 200
+    res = response.get_json()
+    assert res["extractedValues"]["chol"] == 201.1
+    assert any("201.1 mg/dl" in w for w in res["warnings"])
+
+def test_extract_report_missing_fields_tracked(client):
+    sparse_report = "Patient Age: 48    Gender: Male    Blood Pressure: 120 mmHg"
+    pdf_bytes = create_sample_pdf(sparse_report)
+    data = {"file": (io.BytesIO(pdf_bytes), "sparse.pdf")}
+    response = client.post("/extract-report", data=data, content_type="multipart/form-data")
+    assert response.status_code == 200
+    res = response.get_json()
+    assert res["extractedValues"]["age"] == 48
+    assert res["extractedValues"]["sex"] == 1
+    assert res["extractedValues"]["trestbps"] == 120
+    assert "chol" in res["missingFields"]
+    assert "thalach" in res["missingFields"]
+    assert len(res["missingFields"]) > 5
+
+def test_extract_report_corrupted_pdf_rejected(client):
+    fake_pdf = b"NOT_A_REAL_PDF_DATA"
+    data = {"file": (io.BytesIO(fake_pdf), "fake.pdf")}
+    response = client.post("/extract-report", data=data, content_type="multipart/form-data")
+    assert response.status_code == 400
+    res = response.get_json()
+    assert "error" in res
+    assert "Corrupted or invalid PDF" in res.get("message", "")
+
+def test_extract_report_oversized_rejected(client):
+    oversized = b"%PDF-1.4\n" + b"0" * (13 * 1024 * 1024)
+    data = {"file": (io.BytesIO(oversized), "oversized.pdf")}
+    response = client.post("/extract-report", data=data, content_type="multipart/form-data")
+    assert response.status_code == 413
+    res = response.get_json()
+    assert "exceeds" in res["error"]
+
+def test_extract_report_unsupported_extension_rejected(client):
+    data = {"file": (io.BytesIO(b"hello world"), "notes.exe")}
+    response = client.post("/extract-report", data=data, content_type="multipart/form-data")
+    assert response.status_code == 400
+    res = response.get_json()
+    assert "Unsupported file extension" in res.get("message", "")
+
+

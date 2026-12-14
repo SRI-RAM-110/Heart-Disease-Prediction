@@ -21,7 +21,7 @@ public class UserController {
     @GetMapping("/me")
     public ResponseEntity<UserDto> getCurrentUser() {
         String currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new RuntimeException("Unauthorized user request"));
+                .orElseThrow(() -> new com.heartrisk.exception.UnauthorizedException("Authentication required"));
         UserDto userDto = userService.getUserProfile(currentUserId);
         return ResponseEntity.ok(userDto);
     }
@@ -29,7 +29,7 @@ public class UserController {
     @GetMapping("/dashboard")
     public ResponseEntity<Map<String, Object>> getDashboardStats() {
         String currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new RuntimeException("Unauthorized user request"));
+                .orElseThrow(() -> new com.heartrisk.exception.UnauthorizedException("Authentication required"));
         Map<String, Object> stats = predictionService.getUserDashboardStats(currentUserId);
         return ResponseEntity.ok(stats);
     }

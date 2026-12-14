@@ -210,7 +210,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
       try {
         const result = await ApiClient.post('/predictions', data);
-        
+
+        if (result.guestAccessToken) {
+          ApiClient.setGuestToken(result.id, result.guestAccessToken);
+        }
+
         // Cache result in sessionStorage
         sessionStorage.setItem('heartrisk_current_result', JSON.stringify(result));
         

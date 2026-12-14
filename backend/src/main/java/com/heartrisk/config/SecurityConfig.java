@@ -73,11 +73,13 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/health").permitAll()
                         
-                        // Guest Predictions (POST allows both guests and authenticated users)
+                        // Guest Predictions & Medical Report Upload
                         .requestMatchers(HttpMethod.POST, "/api/predictions").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/predictions/upload-report").permitAll()
                         
-                        // Reports (can be downloaded by guest or owner)
+                        // Reports and prediction lookup (ownership check enforced in service layer)
                         .requestMatchers(HttpMethod.GET, "/api/predictions/*/report").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/predictions/*").permitAll()
 
                         // Admin Only APIs
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

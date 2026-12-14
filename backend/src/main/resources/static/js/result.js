@@ -51,16 +51,7 @@ function renderResultPage(data) {
 
   const dateStr = data.createdAt ? new Date(data.createdAt).toLocaleString() : new Date().toLocaleString();
 
-  // Feature Importance data (default to top model features if not directly attached)
-  const features = data.featureImportance && data.featureImportance.length > 0
-    ? data.featureImportance
-    : [
-      { displayName: 'Thallium Reversible Defect (thal_7)', importance: 0.2915 },
-      { displayName: 'Chest Pain Type (cp)', importance: 0.2251 },
-      { displayName: 'Max Heart Rate Achieved (thalach)', importance: 0.0960 },
-      { displayName: 'ST Depression (oldpeak)', importance: 0.0679 },
-      { displayName: 'Fluoroscopy Vessels (ca_1)', importance: 0.0573 }
-    ];
+  const features = Array.isArray(data.featureImportance) ? data.featureImportance : [];
 
   container.innerHTML = `
     <!-- Top Result Banner -->
@@ -98,11 +89,21 @@ function renderResultPage(data) {
       </div>
       ` : ''}
 
+      ${data.sourceType === 'MEDICAL_REPORT' ? `
+      <div class="mb-3 mt-3 px-3 py-2 bg-subtle rounded border border-info border-opacity-25 d-inline-flex align-items-center gap-2">
+        <i class="bi bi-file-earmark-medical text-info fs-5"></i>
+        <span class="small text-muted">Originated from Medical Report: <strong class="text-white">${escapeHtml(data.sourceFilename || 'Uploaded Document')}</strong></span>
+      </div>
+      ` : ''}
+
       <!-- Action Buttons -->
       <div class="d-flex flex-wrap justify-content-center gap-3 mt-4">
         <button id="btn-download-pdf" class="btn btn-primary px-4 py-2">
           <i class="bi bi-file-earmark-pdf-fill me-2"></i> Download PDF Medical Report
         </button>
+        <a href="/report-analysis.html" class="btn btn-outline-info px-4 py-2">
+          <i class="bi bi-file-earmark-arrow-up me-2"></i> Upload New Report
+        </a>
         ${!data.isSaved && isAuth ? `
         <button id="btn-save-prediction" class="btn btn-outline-primary px-4 py-2">
           <i class="bi bi-bookmark-plus me-2"></i> Save to My Account
@@ -114,10 +115,11 @@ function renderResultPage(data) {
         </a>
         ` : ''}
         <a href="/prediction.html" class="btn btn-secondary px-4 py-2">
-          <i class="bi bi-plus-circle me-2"></i> New Prediction
+          <i class="bi bi-plus-circle me-2"></i> Manual Input
         </a>
       </div>
     </div>
+
 
     <!-- Metadata & Details Grid -->
     <div class="row g-4 mb-4">
@@ -186,20 +188,20 @@ function renderResultPage(data) {
                 <div class="fw-bold text-white">${escapeHtml(data.modelName || 'Gradient Boosting')} (v${escapeHtml(data.modelVersion || '1.0')})</div>
               </div>
               <div class="text-end">
-                <div class="text-muted small">Research Test Accuracy</div>
-                <div class="fw-bold text-primary">90.16% (Sensitivity: 96.4%)</div>
+                <div class="text-muted small">5-Fold CV Accuracy</div>
+                <div class="fw-bold text-primary">80.11% (Tuned GBT)</div>
               </div>
             </div>
 
             <div class="mb-2">
-              <span class="fw-bold small text-white">Model-Level Relative Feature Importance:</span>
+              <span class="fw-bold small text-white">Global Model-Level Feature Importance (Not Patient-Specific):</span>
               <p class="text-muted small mb-3">
-                <em>Note: These features had higher relative importance in the trained Gradient Boosting decision model.</em>
+                <em>These weights reflect overall feature importance across the trained Gradient Boosting ensemble, not an individual patient explanation.</em>
               </p>
             </div>
 
             <div id="feature-importance-list">
-              ${features.map(f => {
+              ${features.length > 0 ? features.map(f => {
                 const pct = (f.importance * 100).toFixed(1);
                 return `
                   <div class="importance-bar-wrapper">
@@ -212,7 +214,7 @@ function renderResultPage(data) {
                     </div>
                   </div>
                 `;
-              }).join('')}
+              }).join('') : '<p class="text-muted small mb-0">Feature importance metadata was not recorded for this historical prediction.</p>'}
             </div>
           </div>
         </div>

@@ -1,6 +1,18 @@
 # Environment & secrets
 .env
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+*oauth*.txt
+
+# Logs & local database backups
+*.log
+logs/
+*.bson
+*.archive
+dump/
 
 # Python / Flask
 __pycache__/

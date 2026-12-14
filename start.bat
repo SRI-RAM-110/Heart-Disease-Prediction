@@ -1,9 +1,9 @@
 @echo off
-title HeartRisk Prediction - Service Launcher
+title Heart Disease Prediction - Service Launcher
 color 0B
 
 echo ===============================================================
-echo      HEARTRISK PREDICTION - SYSTEM LAUNCHER
+echo      HEART DISEASE PREDICTION - SYSTEM LAUNCHER
 echo ===============================================================
 echo.
 
@@ -21,19 +21,19 @@ echo.
 
 :: 2. Launch Flask ML Microservice (Port 5000)
 echo [2/3] Starting Flask ML Microservice on port 5000...
-start "HeartRisk - Flask ML Service (Port 5000)" cmd /k "cd /d %~dp0ml-service && python app.py"
+start "Heart Disease Prediction - Flask ML Service (Port 5000)" cmd /k "cd /d %~dp0ml-service && python app.py"
 
 :: Give Flask a brief moment to load pickled models
 timeout /t 3 /nobreak >nul
 
-:: 3. Launch Spring Boot Backend (Port 8080)
-echo [3/3] Starting Spring Boot Backend on port 8080...
-start "HeartRisk - Spring Boot Backend (Port 8080)" cmd /k "cd /d %~dp0backend && mvn spring-boot:run"
+:: 3. Launch Spring Boot Backend (Port 8080) with local dev profile
+echo [3/3] Starting Spring Boot Backend on port 8080 (dev profile)...
+start "Heart Disease Prediction - Spring Boot Backend (Port 8080)" cmd /k "cd /d %~dp0backend && set SPRING_PROFILES_ACTIVE=dev && mvn spring-boot:run"
 
 echo.
 echo ===============================================================
 echo Services are initializing in separate command windows.
-echo Opening HeartRisk Web App in your browser...
+echo Opening Heart Disease Prediction Web App in your browser...
 echo ===============================================================
 echo.
 

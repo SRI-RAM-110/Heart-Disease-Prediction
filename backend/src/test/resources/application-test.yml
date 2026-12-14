@@ -1,0 +1,15 @@
+spring:
+  data:
+    mongodb:
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/heartrisk_test_db}
+      auto-index-creation: true
+
+app:
+  jwt:
+    secret: TestEnvironmentJwtSecretKey2026MustBeAtLeast256BitsLongForTestingOnly
+    expiration-ms: 3600000
+  cors:
+    allowed-origins: http://localhost:8080,http://127.0.0.1:8080
+  security:
+    init-admin:
+      enabled: false

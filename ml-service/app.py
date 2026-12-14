@@ -12,7 +12,7 @@ logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s [%(levelname)s] %(name)s - %(message)s'
 )
-logger = logging.getLogger("HeartRisk-ML-Service")
+logger = logging.getLogger("HeartDisease-ML-Service")
 
 # Configuration via environment variables
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +21,12 @@ FEATURE_COLUMNS_PATH = os.getenv("FEATURE_COLUMNS_PATH", os.path.join(BASE_DIR, 
 FLASK_PORT = int(os.getenv("FLASK_PORT", 5000))
 MODEL_NAME = os.getenv("MODEL_NAME", "Gradient Boosting")
 MODEL_VERSION = os.getenv("MODEL_VERSION", "1.0")
+ALLOWED_ORIGINS = [
+    o.strip() for o in os.getenv(
+        "FLASK_ALLOWED_ORIGINS",
+        "http://localhost:8080,http://127.0.0.1:8080,http://backend:8080"
+    ).split(",") if o.strip()
+]
 
 # Human-readable labels for features
 FEATURE_HUMAN_NAMES = {
@@ -118,9 +124,11 @@ def load_and_verify_artifacts():
     except Exception as e:
         raise RuntimeError(f"Synthetic inference test failed: {e}")
 
+from extractor import extract_raw_text, parse_clinical_data, MAX_FILE_SIZE, is_tesseract_available
+
 # Create Flask app
 app = Flask(__name__)
-CORS(app)
+CORS(app, origins=ALLOWED_ORIGINS)
 
 # Run verification at import/startup time
 load_and_verify_artifacts()
@@ -218,39 +226,118 @@ def construct_feature_vector(data):
 
 @app.route("/health", methods=["GET"])
 def health_check():
-    """Health check endpoint indicating model readiness and feature count."""
+    """Health check endpoint indicating model readiness, feature count, and OCR availability."""
     return jsonify({
         "status": "UP",
-        "service": "HeartRisk ML Inference Service",
+        "service": "Heart Disease Prediction ML Inference Service",
         "modelLoaded": model is not None,
         "featureColumnsLoaded": feature_columns is not None,
         "featureCount": len(feature_columns) if feature_columns else 0,
         "inferenceReady": inference_ready,
+        "tesseractAvailable": is_tesseract_available(),
         "modelName": MODEL_NAME,
         "modelVersion": MODEL_VERSION
     }), 200
 
+@app.route("/extract-report", methods=["POST"])
+def extract_report():
+    """
+    Accepts uploaded medical report file (PDF, DOCX, DOC, JPG, JPEG, PNG),
+    extracts document text safely, parses clinical values matching the Cleveland schema,
+    and returns structured extraction metrics with missing-field alerts and review status.
+    """
+    if "file" not in request.files:
+        return jsonify({
+            "error": "No file uploaded. Please upload a file with the multipart key 'file'."
+        }), 400
+
+    uploaded_file = request.files["file"]
+    filename = uploaded_file.filename or "unknown_file"
+
+    if not filename or filename.strip() == "":
+        return jsonify({
+            "error": "Invalid or empty filename."
+        }), 400
+
+    file_bytes = uploaded_file.read()
+    file_size = len(file_bytes)
+
+    if file_size > MAX_FILE_SIZE:
+        return jsonify({
+            "error": f"Uploaded file size ({file_size} bytes) exceeds maximum allowable limit of {MAX_FILE_SIZE} bytes ({MAX_FILE_SIZE // (1024*1024)} MB)."
+        }), 413
+
+    if file_size == 0:
+        return jsonify({
+            "error": "Uploaded file is empty (0 bytes)."
+        }), 400
+
+    try:
+        raw_text, extraction_warnings = extract_raw_text(file_bytes, filename)
+        if not raw_text or not raw_text.strip():
+            return jsonify({
+                "error": "No readable text could be extracted from the document.",
+                "details": extraction_warnings or ["The document may be an empty or low-quality scanned image."]
+            }), 422
+
+        parsed_data = parse_clinical_data(raw_text)
+        if extraction_warnings:
+            parsed_data["warnings"].extend(extraction_warnings)
+
+        return jsonify({
+            "status": "SUCCESS",
+            "filename": filename,
+            "fileSizeBytes": file_size,
+            "extractedValues": parsed_data["extractedValues"],
+            "fieldMetadata": parsed_data["fieldMetadata"],
+            "missingFields": parsed_data["missingFields"],
+            "completionRate": parsed_data["completionRate"],
+            "isReadyForInference": parsed_data["isReadyForInference"],
+            "warnings": parsed_data["warnings"]
+        }), 200
+
+    except ValueError as ve:
+        logger.warning(f"Validation error extracting document '{filename}': {ve}")
+        return jsonify({
+            "error": "Document validation or parsing error.",
+            "message": str(ve)
+        }), 400
+    except RuntimeError as re_err:
+        logger.warning(f"Runtime restriction extracting document '{filename}': {re_err}")
+        return jsonify({
+            "error": "Extraction requirement unmet.",
+            "message": str(re_err)
+        }), 422
+    except Exception as e:
+        logger.error(f"Unexpected error processing document '{filename}': {e}", exc_info=True)
+        return jsonify({
+            "error": "An error occurred while processing the medical report.",
+            "message": "Internal document processing error."
+        }), 500
+
 @app.route("/model-info", methods=["GET"])
 def model_info():
-    """Returns model metadata, feature importance, and research metrics."""
+    """Returns model metadata, feature importance, and verified evaluation status."""
     return jsonify({
         "modelName": MODEL_NAME,
         "modelVersion": MODEL_VERSION,
         "algorithm": type(model).__name__,
+        "hyperparameters": {
+            "learning_rate": getattr(model, "learning_rate", None),
+            "max_depth": getattr(model, "max_depth", None),
+            "n_estimators": getattr(model, "n_estimators", None),
+            "random_state": getattr(model, "random_state", None)
+        },
+        "decisionThreshold": 0.50,
         "featureCount": len(feature_columns),
         "features": feature_columns,
         "featureImportances": model_feature_importances,
         "researchMetrics": {
-            "dataset": "UCI Cleveland Heart Disease",
-            "testAccuracy": 0.9016,
-            "precision": 0.8438,
-            "recall": 0.9643,
-            "specificity": 0.8485,
-            "f1Score": 0.9000,
-            "falsePositiveRate": 0.1515,
-            "falseNegativeRate": 0.0357,
-            "rocAuc": 0.93,
-            "note": "Metrics obtained during empirical evaluation on test partition (N=61)."
+            "dataset": "UCI Cleveland Heart Disease (303 records, 14 raw attributes)",
+            "gridSearchCvAccuracy": 0.8011,
+            "baselineUntunedTestAccuracy": 0.9016,
+            "tunedModelTestMetricsStatus": "PENDING_REVALIDATION_DATASET_REQUIRED",
+            "note": "Serialized model is the GridSearchCV best_estimator_ (max_depth=2, n_estimators=50, 5-fold CV=80.11%). The 90.16% test accuracy in the research notebook was from the untuned max_depth=3, n_estimators=100 baseline."
         }
     }), 200
 
@@ -313,7 +400,7 @@ def predict():
         logger.error(f"Unexpected error during prediction: {e}", exc_info=True)
         return jsonify({
             "error": "An internal ML inference error occurred.",
-            "message": str(e)
+            "message": "Internal ML inference error."
         }), 500
 
 if __name__ == "__main__":

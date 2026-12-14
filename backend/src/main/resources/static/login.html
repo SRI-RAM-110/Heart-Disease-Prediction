@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign In | HeartRisk Prediction</title>
+  <title>Sign In | Heart Disease Prediction</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,7 +24,7 @@
         <div class="brand-icon">
           <i class="bi bi-heart-pulse-fill"></i>
         </div>
-        <span>HeartRisk</span><span class="text-primary fw-normal">Prediction</span>
+        <span>Heart Disease</span><span class="text-primary fw-normal">Prediction</span>
       </a>
       <div class="ms-auto">
         <a href="/prediction.html" class="btn btn-sm btn-outline-primary me-2">Guest Prediction</a>
@@ -46,28 +46,6 @@
       <div class="auth-body">
         <!-- Error alert container -->
         <div id="auth-alert-container"></div>
-
-        <!-- Demo Credentials Box -->
-        <div class="demo-credentials-box">
-          <div class="demo-title">
-            <span><i class="bi bi-key-fill text-warning me-1"></i> Quick Demo Access</span>
-            <span class="badge bg-secondary">Pre-configured</span>
-          </div>
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <div>
-              <strong class="text-white">Clinical User:</strong>
-              <div class="small" style="color: #cbd5e1;">user@heartrisk.com &bull; <code class="text-primary">User@12345</code></div>
-            </div>
-            <button type="button" class="btn-demo-fill" id="btn-demo-user">Fill User</button>
-          </div>
-          <div class="d-flex justify-content-between align-items-center">
-            <div>
-              <strong class="text-white">Administrator:</strong>
-              <div class="small" style="color: #cbd5e1;">admin@heartrisk.com &bull; <code class="text-primary">Admin@12345</code></div>
-            </div>
-            <button type="button" class="btn-demo-fill" id="btn-demo-admin">Fill Admin</button>
-          </div>
-        </div>
 
         <form id="login-form">
           <div class="mb-3">
@@ -104,7 +82,7 @@
   <!-- Footer -->
   <footer class="footer-medical py-3 text-center small text-muted">
     <div class="container">
-      HeartRisk Prediction &copy; 2026. For clinical decision-support and educational purposes only.
+      Heart Disease Prediction &copy; 2026. For clinical decision-support and educational purposes only.
     </div>
   </footer>
 
@@ -124,17 +102,6 @@
       const form = document.getElementById('login-form');
       const btnSubmit = document.getElementById('btn-submit-login');
       const alertContainer = document.getElementById('auth-alert-container');
-
-      // Demo buttons
-      document.getElementById('btn-demo-user').addEventListener('click', () => {
-        emailInput.value = 'user@heartrisk.com';
-        passwordInput.value = 'User@12345';
-      });
-
-      document.getElementById('btn-demo-admin').addEventListener('click', () => {
-        emailInput.value = 'admin@heartrisk.com';
-        passwordInput.value = 'Admin@12345';
-      });
 
       // Submit
       form.addEventListener('submit', async (e) => {

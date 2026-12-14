@@ -48,11 +48,11 @@ public class PdfReportService {
             );
 
             // 1. Header Banner
-            Paragraph title = new Paragraph("HEART DISEASE RISK PREDICTION REPORT", titleFont);
+            Paragraph title = new Paragraph("HEART DISEASE PREDICTION REPORT", titleFont);
             title.setAlignment(Element.ALIGN_CENTER);
             document.add(title);
 
-            Paragraph subtitle = new Paragraph("Clinical Decision-Support & Machine Learning Analysis", subtitleFont);
+            Paragraph subtitle = new Paragraph("Machine Learning-Based Prediction of Heart Disease Using Patient Health Data", subtitleFont);
             subtitle.setAlignment(Element.ALIGN_CENTER);
             subtitle.setSpacingAfter(15);
             document.add(subtitle);
@@ -60,9 +60,13 @@ public class PdfReportService {
             // Metadata Bar
             PdfPTable metaTable = new PdfPTable(2);
             metaTable.setWidthPercentage(100);
-            metaTable.setSpacingAfter(15);
+            metaTable.setSpacingAfter(10);
 
-            PdfPCell c1 = new PdfPCell(new Phrase("Report ID: " + prediction.getId(), smallFont));
+            String srcInfo = "Report ID: " + prediction.getId();
+            if (prediction.getSourceFilename() != null && !prediction.getSourceFilename().isBlank()) {
+                srcInfo += " | Source Doc: " + prediction.getSourceFilename();
+            }
+            PdfPCell c1 = new PdfPCell(new Phrase(srcInfo, smallFont));
             c1.setBorder(Rectangle.NO_BORDER);
             metaTable.addCell(c1);
 
@@ -72,6 +76,32 @@ public class PdfReportService {
             metaTable.addCell(c2);
 
             document.add(metaTable);
+
+            if ("MEDICAL_REPORT".equals(prediction.getSourceType())) {
+                PdfPTable srcTable = new PdfPTable(1);
+                srcTable.setWidthPercentage(100);
+                srcTable.setSpacingAfter(12);
+
+                PdfPCell srcCell = new PdfPCell();
+                srcCell.setBackgroundColor(new Color(238, 246, 255)); // Soft blue
+                srcCell.setBorderColor(new Color(180, 210, 245));
+                srcCell.setPadding(6);
+
+                Paragraph srcTitle = new Paragraph("SOURCE: MEDICAL REPORT INTELLIGENCE EXTRACT", boldFont);
+                srcCell.addElement(srcTitle);
+
+                String srcDesc = "Parameters were extracted from document '" +
+                        (prediction.getSourceFilename() != null ? prediction.getSourceFilename() : "Uploaded Medical Report") +
+                        "' and reviewed/confirmed prior to model inference.";
+                if (prediction.getExtractionWarnings() != null && !prediction.getExtractionWarnings().isBlank()) {
+                    srcDesc += "\nExtraction Notes: " + prediction.getExtractionWarnings();
+                }
+                Paragraph srcText = new Paragraph(srcDesc, smallFont);
+                srcCell.addElement(srcText);
+
+                srcTable.addCell(srcCell);
+                document.add(srcTable);
+            }
 
             // 2. Patient Demographics Section
             document.add(new Paragraph("1. Patient Demographics", sectionTitleFont));
@@ -163,8 +193,8 @@ public class PdfReportService {
             addCell(resultTable, "Model Architecture:", boldFont, headerBg);
             addCell(resultTable, prediction.getModelName() + " (v" + prediction.getModelVersion() + ")", regularFont, Color.WHITE);
 
-            addCell(resultTable, "Research Test Accuracy:", boldFont, headerBg);
-            addCell(resultTable, "90.16% (Sensitivity: 96.43%, Specificity: 84.85%)", regularFont, Color.WHITE);
+            addCell(resultTable, "Model Validation:", boldFont, headerBg);
+            addCell(resultTable, "Tuned Gradient Boosting (5-Fold CV: 80.11%; Decision Threshold: 0.50)", regularFont, Color.WHITE);
 
             document.add(resultTable);
 

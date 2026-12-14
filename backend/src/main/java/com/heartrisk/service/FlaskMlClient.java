@@ -24,13 +24,16 @@ public class FlaskMlClient {
 
     private final RestTemplate restTemplate;
     private final String flaskBaseUrl;
+    private final long maxFileSizeBytes;
 
     public FlaskMlClient(
             RestTemplateBuilder builder,
             @Value("${app.flask.url:http://localhost:5000}") String flaskBaseUrl,
             @Value("${app.flask.connect-timeout-ms:5000}") long connectTimeout,
-            @Value("${app.flask.read-timeout-ms:10000}") long readTimeout) {
+            @Value("${app.flask.read-timeout-ms:10000}") long readTimeout,
+            @Value("${app.upload.max-file-size-bytes:12582912}") long maxFileSizeBytes) {
         this.flaskBaseUrl = flaskBaseUrl.endsWith("/") ? flaskBaseUrl.substring(0, flaskBaseUrl.length() - 1) : flaskBaseUrl;
+        this.maxFileSizeBytes = maxFileSizeBytes;
         this.restTemplate = builder
                 .setConnectTimeout(Duration.ofMillis(connectTimeout))
                 .setReadTimeout(Duration.ofMillis(readTimeout))
@@ -90,19 +93,82 @@ public class FlaskMlClient {
         }
     }
 
-    public Map<String, Object> getModelInfo() {
-        String url = flaskBaseUrl + "/model-info";
+    public com.heartrisk.dto.ReportExtractionResponse extractReport(org.springframework.web.multipart.MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new com.heartrisk.exception.BadRequestException("Please select a non-empty medical report file to upload.");
+        }
+
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename == null) {
+            originalFilename = "report.pdf";
+        }
+
+        String lowerName = originalFilename.toLowerCase();
+        if (!lowerName.endsWith(".pdf") && !lowerName.endsWith(".docx") && !lowerName.endsWith(".doc") &&
+            !lowerName.endsWith(".jpg") && !lowerName.endsWith(".jpeg") && !lowerName.endsWith(".png")) {
+            throw new com.heartrisk.exception.BadRequestException("Unsupported file format. Supported formats are: PDF, DOCX, DOC, JPG, JPEG, PNG.");
+        }
+
+        if (file.getSize() > maxFileSizeBytes) {
+            long maxMb = Math.max(1L, maxFileSizeBytes / (1024L * 1024L));
+            throw new com.heartrisk.exception.BadRequestException(
+                    "Uploaded file exceeds maximum limit of " + maxMb + " MB.");
+        }
+
+        String url = flaskBaseUrl + "/extract-report";
+        logger.info("Invoking ML Report Extraction Service at {} for file '{}' ({} bytes)", url, originalFilename, file.getSize());
+
         try {
-            ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
+            final String safeFilename = originalFilename;
+            org.springframework.core.io.ByteArrayResource resource = new org.springframework.core.io.ByteArrayResource(file.getBytes()) {
+                @Override
+                public String getFilename() {
+                    return safeFilename;
+                }
+            };
+
+            org.springframework.util.MultiValueMap<String, Object> body = new org.springframework.util.LinkedMultiValueMap<>();
+            body.add("file", resource);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+            HttpEntity<org.springframework.util.MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
+
+            ResponseEntity<com.heartrisk.dto.ReportExtractionResponse> response = restTemplate.exchange(
                     url,
-                    HttpMethod.GET,
-                    null,
-                    new ParameterizedTypeReference<Map<String, Object>>() {}
+                    HttpMethod.POST,
+                    requestEntity,
+                    com.heartrisk.dto.ReportExtractionResponse.class
             );
-            return response.getBody();
+
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                return response.getBody();
+            } else {
+                throw new MlServiceException("Report extraction service returned unexpected status: " + response.getStatusCode());
+            }
+
+        } catch (ResourceAccessException e) {
+            logger.error("Unable to connect to ML extraction service at {}: {}", url, e.getMessage());
+            throw new MlServiceException("The report extraction service is temporarily unavailable. Please verify the ML service is running.", e);
+        } catch (RestClientResponseException e) {
+            logger.error("ML extraction service error {}: {}", e.getStatusCode(), e.getResponseBodyAsString());
+            String errorMsg = "Extraction failed: " + e.getMessage();
+            try {
+                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+                com.fasterxml.jackson.databind.JsonNode root = mapper.readTree(e.getResponseBodyAsString());
+                if (root.has("message")) {
+                    errorMsg = root.get("message").asText();
+                } else if (root.has("error")) {
+                    errorMsg = root.get("error").asText();
+                }
+            } catch (Exception ignored) {}
+            throw new com.heartrisk.exception.BadRequestException(errorMsg);
+        } catch (com.heartrisk.exception.BadRequestException e) {
+            throw e;
         } catch (Exception e) {
-            logger.warn("Failed to fetch model info from {}: {}", url, e.getMessage());
-            return Map.of("error", e.getMessage());
+            logger.error("Unexpected error in report extraction: {}", e.getMessage(), e);
+            throw new MlServiceException("Failed to process medical report.", e);
         }
     }
 }

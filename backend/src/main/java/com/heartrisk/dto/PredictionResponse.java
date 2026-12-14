@@ -1,5 +1,6 @@
 package com.heartrisk.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.heartrisk.entity.ClinicalInputs;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,6 +18,8 @@ import java.util.Map;
 public class PredictionResponse {
     private String id;
     private String userId;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String guestAccessToken;
     private String patientName;
     private ClinicalInputs clinicalInputs;
     private Integer prediction;
@@ -27,6 +30,9 @@ public class PredictionResponse {
     private String modelVersion;
     private Boolean isSaved;
     private Instant createdAt;
+    private String sourceType;
+    private String sourceFilename;
+    private String extractionWarnings;
     private List<Map<String, Object>> featureImportance;
     private String disclaimer;
 }

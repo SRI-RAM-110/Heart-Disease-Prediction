@@ -11,6 +11,8 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 @Data
 @Builder
@@ -24,6 +26,8 @@ public class Prediction {
 
     @Indexed
     private String userId; // null for guest predictions that haven't been saved
+
+    private String guestAccessTokenHash; // SHA-256 hash of guest access token; null for authenticated records
 
     private String patientName;
 
@@ -42,6 +46,17 @@ public class Prediction {
     private String modelVersion; // "1.0"
 
     private Boolean isSaved; // whether saved to user account
+
+    private String sourceType; // "MANUAL" or "MEDICAL_REPORT"
+
+    private String sourceFilename; // original filename if uploaded from medical report
+
+    private String extractionWarnings; // any warnings or unmapped parameters
+
+    private List<Map<String, Object>> featureImportance; // global model-level feature importances
+
+    @Indexed(expireAfter = "0s")
+    private Instant expiresAt; // TTL expiration for guest predictions; null for registered users
 
     @CreatedDate
     @Indexed

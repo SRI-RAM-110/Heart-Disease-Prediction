@@ -4,6 +4,7 @@ import com.heartrisk.entity.User;
 import com.heartrisk.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -25,34 +26,35 @@ public class HeartRiskApplication {
     }
 
     @Bean
-    public CommandLineRunner initDefaultAccounts(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public CommandLineRunner initAdminAccount(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            @Value("${app.security.init-admin.enabled:false}") boolean initAdminEnabled,
+            @Value("${app.security.init-admin.email:}") String adminEmail,
+            @Value("${app.security.init-admin.password:}") String adminPassword,
+            @Value("${app.security.init-admin.name:System Administrator}") String adminName) {
         return args -> {
-            // Seed Admin Account if not present
-            if (!userRepository.existsByEmail("admin@heartrisk.com")) {
+            if (!initAdminEnabled) {
+                return;
+            }
+
+            if (adminEmail == null || adminEmail.isBlank() || adminPassword == null || adminPassword.length() < 12) {
+                logger.warn("Admin initialization enabled, but ADMIN_EMAIL or a strong ADMIN_PASSWORD (>= 12 chars) was not provided. Skipping.");
+                return;
+            }
+
+            String normalizedEmail = adminEmail.trim().toLowerCase();
+            if (!userRepository.existsByEmail(normalizedEmail)) {
                 User admin = User.builder()
-                        .name("System Administrator")
-                        .email("admin@heartrisk.com")
-                        .passwordHash(passwordEncoder.encode("Admin@12345"))
+                        .name(adminName.trim())
+                        .email(normalizedEmail)
+                        .passwordHash(passwordEncoder.encode(adminPassword))
                         .role("ROLE_ADMIN")
                         .createdAt(Instant.now())
                         .updatedAt(Instant.now())
                         .build();
                 userRepository.save(admin);
-                logger.info("Initialized default administrator account: admin@heartrisk.com");
-            }
-
-            // Seed Demo User Account if not present
-            if (!userRepository.existsByEmail("user@heartrisk.com")) {
-                User demoUser = User.builder()
-                        .name("Clinical Reviewer")
-                        .email("user@heartrisk.com")
-                        .passwordHash(passwordEncoder.encode("User@12345"))
-                        .role("ROLE_USER")
-                        .createdAt(Instant.now())
-                        .updatedAt(Instant.now())
-                        .build();
-                userRepository.save(demoUser);
-                logger.info("Initialized default demo user account: user@heartrisk.com");
+                logger.info("Initialized administrator account from environment configuration: {}", normalizedEmail);
             }
         };
     }

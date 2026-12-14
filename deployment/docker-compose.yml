@@ -4,7 +4,7 @@ services:
     build:
       context: ../ml-service
       dockerfile: ../deployment/Dockerfile.ml-service
-    container_name: heartrisk-ml-service
+    container_name: heart-disease-ml-service
     ports:
       - "5000:5000"
     environment:
@@ -20,20 +20,22 @@ services:
       timeout: 5s
       retries: 3
 
-  # Java 21 / Spring Boot 3 Main Backend
+  # Java 21 / Spring Boot 3 Main Backend (also serves canonical static frontend on :8080)
   backend:
     build:
       context: ../backend
       dockerfile: ../deployment/Dockerfile.backend
-    container_name: heartrisk-backend
+    container_name: heart-disease-backend
     ports:
       - "8080:8080"
     environment:
       - SERVER_PORT=8080
-      - SPRING_DATA_MONGODB_URI=${SPRING_DATA_MONGODB_URI}
-      - JWT_SECRET=${JWT_SECRET:-HeartRiskPredictionSecretKey2026MustBeAtLeast256BitsLongForHMACSHA256SecurityStandards}
+      - SPRING_DATA_MONGODB_URI=${SPRING_DATA_MONGODB_URI:?SPRING_DATA_MONGODB_URI must be set}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set}
       - JWT_EXPIRATION_MS=${JWT_EXPIRATION_MS:-86400000}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
       - FLASK_ML_URL=http://ml-service:5000
+      - FLASK_ALLOWED_ORIGINS=${FLASK_ALLOWED_ORIGINS:-http://backend:8080,http://localhost:8080}
       - MODEL_NAME=Gradient Boosting
       - MODEL_VERSION=1.0
     depends_on:
@@ -45,15 +47,3 @@ services:
       interval: 20s
       timeout: 5s
       retries: 3
-
-  # Nginx Frontend Reverse Proxy
-  frontend:
-    build:
-      context: ../frontend
-      dockerfile: ../deployment/Dockerfile.frontend
-    container_name: heartrisk-frontend
-    ports:
-      - "80:80"
-    depends_on:
-      - backend
-    restart: unless-stopped

@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
   error:
     include-message: always
     include-binding-errors: always
@@ -7,24 +7,39 @@ server:
 
 spring:
   application:
-    name: heartrisk-backend
+    name: heart-disease-prediction-backend
   data:
     mongodb:
-      uri: ${SPRING_DATA_MONGODB_URI:${SPRING_MONGODB_URI:mongodb://localhost:27017/heartrisk_db}}
+      uri: ${SPRING_DATA_MONGODB_URI:${SPRING_MONGODB_URI:}}
       auto-index-creation: true
   web:
     resources:
-      static-locations: classpath:/static/,file:./frontend/
+      static-locations: classpath:/static/
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: ${MAX_FILE_SIZE:12MB}
+      max-request-size: ${MAX_REQUEST_SIZE:15MB}
 
 app:
   jwt:
-    # 256-bit base64/hex secret for development; override via JWT_SECRET environment variable in production
-    secret: ${JWT_SECRET:HeartRiskPredictionSecretKey2026MustBeAtLeast256BitsLongForHMACSHA256SecurityStandards}
+    # Must be provided via JWT_SECRET environment variable (at least 32 characters / 256 bits)
+    secret: ${JWT_SECRET:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 hours
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:8080,http://127.0.0.1:8080}
+  security:
+    init-admin:
+      enabled: ${INIT_ADMIN_ENABLED:false}
+      email: ${ADMIN_EMAIL:}
+      password: ${ADMIN_PASSWORD:}
+      name: ${ADMIN_NAME:System Administrator}
+  upload:
+    max-file-size-bytes: ${MAX_FILE_SIZE_BYTES:12582912} # 12 MB
   flask:
     url: ${FLASK_ML_URL:http://localhost:5000}
     connect-timeout-ms: 5000
-    read-timeout-ms: 10000
+    read-timeout-ms: 25000 # Allow sufficient time for OCR / document extraction
   model:
     name: ${MODEL_NAME:Gradient Boosting}
     version: ${MODEL_VERSION:1.0}
@@ -32,6 +47,6 @@ app:
 logging:
   level:
     root: INFO
-    com.heartrisk: DEBUG
+    com.heartrisk: INFO
     org.springframework.data.mongodb: INFO
     org.springframework.security: INFO
