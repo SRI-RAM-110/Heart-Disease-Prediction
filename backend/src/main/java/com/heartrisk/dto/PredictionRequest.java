@@ -86,4 +86,6 @@ public class PredictionRequest {
     private String sourceFilename; // original uploaded file name if any
 
     private String extractionWarnings; // extraction notes or unmapped fields
+
+    private java.util.Map<String, java.util.Map<String, Object>> extractionMetadata; // per-field raw, status, confidence, manualEdit
 }

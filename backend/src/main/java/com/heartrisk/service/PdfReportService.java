@@ -3,8 +3,10 @@ package com.heartrisk.service;
 import com.heartrisk.entity.ClinicalInputs;
 import com.heartrisk.entity.Prediction;
 import com.lowagie.text.*;
+import com.lowagie.text.pdf.ColumnText;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
+import com.lowagie.text.pdf.PdfPageEventHelper;
 import com.lowagie.text.pdf.PdfWriter;
 import org.springframework.stereotype.Service;
 
@@ -12,6 +14,7 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
 
 @Service
 public class PdfReportService {
@@ -21,10 +24,24 @@ public class PdfReportService {
 
     public byte[] generatePredictionReport(Prediction prediction) {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        Document document = new Document(PageSize.A4, 36, 36, 40, 40);
+        Document document = new Document(PageSize.A4, 36, 36, 40, 48);
 
         try {
-            PdfWriter.getInstance(document, baos);
+            PdfWriter writer = PdfWriter.getInstance(document, baos);
+            Font footerFont = FontFactory.getFont(FontFactory.HELVETICA, 8, Color.GRAY);
+            writer.setPageEvent(new PdfPageEventHelper() {
+                @Override
+                public void onEndPage(PdfWriter w, Document d) {
+                    ColumnText.showTextAligned(
+                            w.getDirectContent(),
+                            Element.ALIGN_CENTER,
+                            new Phrase("Heart Disease Prediction System  |  Report ID: " + prediction.getId() + "  |  Page " + w.getPageNumber(), footerFont),
+                            (d.left() + d.right()) / 2,
+                            d.bottom() - 18,
+                            0
+                    );
+                }
+            });
             document.open();
 
             // Colors
@@ -87,12 +104,12 @@ public class PdfReportService {
                 srcCell.setBorderColor(new Color(180, 210, 245));
                 srcCell.setPadding(6);
 
-                Paragraph srcTitle = new Paragraph("SOURCE: MEDICAL REPORT INTELLIGENCE EXTRACT", boldFont);
+                Paragraph srcTitle = new Paragraph("SOURCE & VERIFICATION STATUS: MEDICAL REPORT REVIEWED & CONFIRMED", boldFont);
                 srcCell.addElement(srcTitle);
 
                 String srcDesc = "Parameters were extracted from document '" +
                         (prediction.getSourceFilename() != null ? prediction.getSourceFilename() : "Uploaded Medical Report") +
-                        "' and reviewed/confirmed prior to model inference.";
+                        "' and reviewed/verified by the user prior to AI model inference.";
                 if (prediction.getExtractionWarnings() != null && !prediction.getExtractionWarnings().isBlank()) {
                     srcDesc += "\nExtraction Notes: " + prediction.getExtractionWarnings();
                 }
@@ -103,59 +120,97 @@ public class PdfReportService {
                 document.add(srcTable);
             }
 
-            // 2. Patient Demographics Section
-            document.add(new Paragraph("1. Patient Demographics", sectionTitleFont));
+            // 2. Patient Identification Section
+            document.add(new Paragraph("1. Patient Identification & Verification", sectionTitleFont));
             ClinicalInputs inputs = prediction.getClinicalInputs() != null ? prediction.getClinicalInputs() : new ClinicalInputs();
+            Map<String, Map<String, Object>> meta = prediction.getExtractionMetadata();
 
             PdfPTable patientTable = new PdfPTable(4);
             patientTable.setWidthPercentage(100);
             patientTable.setSpacingBefore(6);
-            patientTable.setSpacingAfter(15);
+            patientTable.setSpacingAfter(14);
 
-            addCell(patientTable, "Patient Name:", boldFont, headerBg);
+            addCell(patientTable, "Patient Name / ID:", boldFont, headerBg);
             addCell(patientTable, prediction.getPatientName(), regularFont, Color.WHITE);
-            addCell(patientTable, "Age:", boldFont, headerBg);
-            addCell(patientTable, String.format("%.0f years", inputs.getAge() != null ? inputs.getAge() : 0.0), regularFont, Color.WHITE);
+            addCell(patientTable, "Verification Status:", boldFont, headerBg);
+            addCell(patientTable, "MEDICAL_REPORT".equals(prediction.getSourceType()) ? "Reviewed & Confirmed" : "Manual Entry", regularFont, Color.WHITE);
 
-            addCell(patientTable, "Biological Sex:", boldFont, headerBg);
-            addCell(patientTable, inputs.getSex() != null && inputs.getSex() == 1 ? "Male" : "Female", regularFont, Color.WHITE);
-            addCell(patientTable, "Chest Pain Type:", boldFont, headerBg);
-            addCell(patientTable, getCpDescription(inputs.getCp()), regularFont, Color.WHITE);
+            addCell(patientTable, "Source Type:", boldFont, headerBg);
+            addCell(patientTable, prediction.getSourceType() != null ? prediction.getSourceType() : "MANUAL", regularFont, Color.WHITE);
+            addCell(patientTable, "Source Document:", boldFont, headerBg);
+            addCell(patientTable, prediction.getSourceFilename() != null ? prediction.getSourceFilename() : "N/A", regularFont, Color.WHITE);
 
             document.add(patientTable);
 
-            // 3. Clinical Parameters Section
-            document.add(new Paragraph("2. Submitted Clinical Biomarkers", sectionTitleFont));
+            // 3. All 13 Cleveland Model Features (Extracted vs Normalized)
+            document.add(new Paragraph("2. Extracted Clinical Parameters & 13 Cleveland Model Features", sectionTitleFont));
 
-            PdfPTable clinicalTable = new PdfPTable(4);
+            PdfPTable clinicalTable = new PdfPTable(new float[]{2.4f, 1.8f, 1.1f, 2.3f, 1.7f});
             clinicalTable.setWidthPercentage(100);
             clinicalTable.setSpacingBefore(6);
-            clinicalTable.setSpacingAfter(15);
+            clinicalTable.setSpacingAfter(14);
 
-            addCell(clinicalTable, "Resting BP (trestbps):", boldFont, headerBg);
-            addCell(clinicalTable, String.format("%.0f mm Hg", inputs.getTrestbps()), regularFont, Color.WHITE);
-            addCell(clinicalTable, "Cholesterol (chol):", boldFont, headerBg);
-            addCell(clinicalTable, String.format("%.0f mg/dl", inputs.getChol()), regularFont, Color.WHITE);
+            Font tableHdrFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8, Color.BLACK);
+            Font tableBodyFont = FontFactory.getFont(FontFactory.HELVETICA, 8, Color.BLACK);
 
-            addCell(clinicalTable, "Fasting Blood Sugar > 120:", boldFont, headerBg);
-            addCell(clinicalTable, inputs.getFbs() != null && inputs.getFbs() == 1 ? "Yes (> 120 mg/dl)" : "No (Normal)", regularFont, Color.WHITE);
-            addCell(clinicalTable, "Resting ECG:", boldFont, headerBg);
-            addCell(clinicalTable, getRestecgDescription(inputs.getRestecg()), regularFont, Color.WHITE);
+            addCell(clinicalTable, "Feature (Code)", tableHdrFont, headerBg);
+            addCell(clinicalTable, "Original Extracted", tableHdrFont, headerBg);
+            addCell(clinicalTable, "Model Value", tableHdrFont, headerBg);
+            addCell(clinicalTable, "Clinical Description / Unit", tableHdrFont, headerBg);
+            addCell(clinicalTable, "Status / Confidence", tableHdrFont, headerBg);
 
-            addCell(clinicalTable, "Max Heart Rate (thalach):", boldFont, headerBg);
-            addCell(clinicalTable, String.format("%.0f bpm", inputs.getThalach()), regularFont, Color.WHITE);
-            addCell(clinicalTable, "Exercise Induced Angina:", boldFont, headerBg);
-            addCell(clinicalTable, inputs.getExang() != null && inputs.getExang() == 1 ? "Yes" : "No", regularFont, Color.WHITE);
-
-            addCell(clinicalTable, "ST Depression (oldpeak):", boldFont, headerBg);
-            addCell(clinicalTable, String.format("%.1f mm", inputs.getOldpeak()), regularFont, Color.WHITE);
-            addCell(clinicalTable, "ST Segment Slope:", boldFont, headerBg);
-            addCell(clinicalTable, getSlopeDescription(inputs.getSlope()), regularFont, Color.WHITE);
-
-            addCell(clinicalTable, "Fluoroscopy Vessels (ca):", boldFont, headerBg);
-            addCell(clinicalTable, String.valueOf(inputs.getCa()), regularFont, Color.WHITE);
-            addCell(clinicalTable, "Thallium Heart Defect:", boldFont, headerBg);
-            addCell(clinicalTable, getThalDescription(inputs.getThal()), regularFont, Color.WHITE);
+            addFeatureRow(clinicalTable, meta, "age", "Age (age)",
+                    formatInt(inputs.getAge()),
+                    formatInt(inputs.getAge()) + " years",
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "sex", "Biological Sex (sex)",
+                    String.valueOf(inputs.getSex()),
+                    inputs.getSex() != null && inputs.getSex() == 1 ? "1 = Male" : "0 = Female",
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "cp", "Chest Pain Type (cp)",
+                    String.valueOf(inputs.getCp()),
+                    getCpDescription(inputs.getCp()),
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "trestbps", "Resting BP (trestbps)",
+                    formatInt(inputs.getTrestbps()),
+                    formatInt(inputs.getTrestbps()) + " mm Hg",
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "chol", "Total Cholesterol (chol)",
+                    formatInt(inputs.getChol()),
+                    formatInt(inputs.getChol()) + " mg/dL",
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "fbs", "Fasting Blood Sugar (fbs)",
+                    String.valueOf(inputs.getFbs()),
+                    inputs.getFbs() != null && inputs.getFbs() == 1 ? "1 = > 120 mg/dL" : "0 = <= 120 mg/dL",
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "restecg", "Resting ECG (restecg)",
+                    String.valueOf(inputs.getRestecg()),
+                    getRestecgDescription(inputs.getRestecg()),
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "thalach", "Max Heart Rate (thalach)",
+                    formatInt(inputs.getThalach()),
+                    formatInt(inputs.getThalach()) + " bpm",
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "exang", "Exercise Angina (exang)",
+                    String.valueOf(inputs.getExang()),
+                    inputs.getExang() != null && inputs.getExang() == 1 ? "1 = Yes" : "0 = No",
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "oldpeak", "ST Depression (oldpeak)",
+                    inputs.getOldpeak() != null ? String.format("%.1f", inputs.getOldpeak()) : "N/A",
+                    (inputs.getOldpeak() != null ? String.format("%.1f", inputs.getOldpeak()) : "N/A") + " mm",
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "slope", "ST Segment Slope (slope)",
+                    String.valueOf(inputs.getSlope()),
+                    getSlopeDescription(inputs.getSlope()),
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "ca", "Fluoroscopy Vessels (ca)",
+                    String.valueOf(inputs.getCa()),
+                    String.valueOf(inputs.getCa()) + " major vessel(s)",
+                    tableBodyFont);
+            addFeatureRow(clinicalTable, meta, "thal", "Thallium Scan (thal)",
+                    String.valueOf(inputs.getThal()),
+                    getThalDescription(inputs.getThal()),
+                    tableBodyFont);
 
             document.add(clinicalTable);
 
@@ -230,6 +285,36 @@ public class PdfReportService {
         } catch (Exception e) {
             throw new RuntimeException("Error generating PDF report: " + e.getMessage(), e);
         }
+    }
+
+    private void addFeatureRow(PdfPTable table, Map<String, Map<String, Object>> meta, String key,
+            String featureLabel, String modelValue, String description, Font font) {
+        Map<String, Object> fieldMeta = (meta != null) ? meta.get(key) : null;
+        String rawExtracted = "Manual Input";
+        String statusText = "Manual Input";
+        if (fieldMeta != null) {
+            Object rawObj = fieldMeta.get("raw");
+            rawExtracted = (rawObj != null && !String.valueOf(rawObj).isBlank()) ? String.valueOf(rawObj) : "Missing in doc";
+            Object stObj = fieldMeta.get("status");
+            Object confObj = fieldMeta.get("confidence");
+            boolean edited = Boolean.TRUE.equals(fieldMeta.get("manuallyEdited"));
+            if (edited) {
+                statusText = "Manually Corrected";
+            } else if ("missing".equals(String.valueOf(stObj))) {
+                statusText = "Missing -> Manual";
+            } else {
+                statusText = "Extracted (" + (confObj != null ? confObj : "high") + ")";
+            }
+        }
+        addCell(table, featureLabel, font, Color.WHITE);
+        addCell(table, rawExtracted, font, Color.WHITE);
+        addCell(table, modelValue, font, Color.WHITE);
+        addCell(table, description, font, Color.WHITE);
+        addCell(table, statusText, font, Color.WHITE);
+    }
+
+    private String formatInt(Double val) {
+        return val != null ? String.format("%.0f", val) : "N/A";
     }
 
     private void addCell(PdfPTable table, String text, Font font, Color bgColor) {

@@ -282,5 +282,46 @@ def test_predict_bulk_unsupported_extension(client):
     response = client.post("/predict-bulk", data={"file": (io.BytesIO(b"abc"), "patients.txt")}, content_type="multipart/form-data")
     assert response.status_code == 400
 
+def test_extract_report_table_layout_and_page_header(client):
+    text = (
+        "Page 1\n"
+        "The patient history is fictional.\n"
+        "Patient name\nAlex Morgan\n"
+        "Age\n54 years\n"
+        "Biological sex\nMale\n"
+        "Resting Blood Pressure (trestbps)\n138 mmHg\n"
+        "Serum Cholesterol (chol)\n228 mg/dL\n"
+        "Fasting Blood Sugar (fbs)\n108 mg/dL; category = 0\n"
+        "Chest Pain Type (cp)\n2: Atypical angina\n"
+        "Resting Electrocardiogram (restecg)\n0: Normal\n"
+        "Exercise-Induced Angina (exang)\n0: No\n"
+        "Maximum Heart Rate Achieved (thalach)\n145 bpm\n"
+        "ST Depression (oldpeak)\n1.2 mm\n"
+        "Peak ST Segment Slope (slope)\n2: Flat\n"
+        "Fluoroscopy Major Vessels (ca)\n0\n"
+        "Thallium Scintigraphy (thal)\n3: Normal\n"
+    )
+    pdf_bytes = create_sample_pdf(text)
+    response = client.post("/extract-report", data={"file": (io.BytesIO(pdf_bytes), "table.pdf")}, content_type="multipart/form-data")
+    assert response.status_code == 200
+    res = response.get_json()
+    vals = res["extractedValues"]
+    assert vals["patientName"] == "Alex Morgan"
+    assert vals["age"] == 54
+    assert vals["sex"] == 1
+    assert vals["cp"] == 2
+    assert vals["trestbps"] == 138
+    assert vals["chol"] == 228
+    assert vals["fbs"] == 0
+    assert vals["restecg"] == 0
+    assert vals["thalach"] == 145
+    assert vals["exang"] == 0
+    assert vals["oldpeak"] == 1.2
+    assert vals["slope"] == 2
+    assert vals["ca"] == "0"
+    assert vals["thal"] == "3"
+    assert res["missingFields"] == []
+
+
 
 

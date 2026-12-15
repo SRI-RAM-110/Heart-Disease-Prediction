@@ -119,6 +119,7 @@ public class PredictionService {
                 .sourceType(request.getSourceType() != null ? request.getSourceType() : "MANUAL")
                 .sourceFilename(request.getSourceFilename())
                 .extractionWarnings(request.getExtractionWarnings())
+                .extractionMetadata(request.getExtractionMetadata())
                 .featureImportance(featureImportance)
                 .expiresAt(expiresAt)
                 .createdAt(Instant.now())

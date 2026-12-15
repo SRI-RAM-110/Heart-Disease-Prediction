@@ -53,6 +53,8 @@ public class Prediction {
 
     private String extractionWarnings; // any warnings or unmapped parameters
 
+    private Map<String, Map<String, Object>> extractionMetadata; // per-field raw value, confidence, and manual-edit status
+
     private List<Map<String, Object>> featureImportance; // global model-level feature importances
 
     @Indexed(expireAfter = "0s")

@@ -495,6 +495,18 @@
     if (!isValid) return null;
 
     const warnings = (extractionResult && extractionResult.warnings) ? extractionResult.warnings.join('; ') : '';
+    const origVals = (extractionResult && extractionResult.extractedValues) ? extractionResult.extractedValues : {};
+    const origMeta = (extractionResult && extractionResult.fieldMetadata) ? extractionResult.fieldMetadata : {};
+    const finalMeta = {};
+    const submittedMap = { age, sex, cp, trestbps, chol, fbs, restecg, thalach, exang, oldpeak, slope, ca, thal };
+    Object.keys(submittedMap).forEach((k) => {
+      const base = origMeta[k] ? { ...origMeta[k] } : { raw: null, status: 'missing', confidence: 'none' };
+      const origV = origVals[k];
+      const currV = submittedMap[k];
+      const changed = origV !== null && origV !== undefined && String(origV) !== String(currV);
+      base.manuallyEdited = changed;
+      finalMeta[k] = base;
+    });
 
     return {
       patientName: patientName,
@@ -514,6 +526,7 @@
       sourceType: 'MEDICAL_REPORT',
       sourceFilename: currentFile ? currentFile.name : 'medical_report.pdf',
       extractionWarnings: warnings,
+      extractionMetadata: finalMeta,
       saveToHistory: !!(typeof Auth !== 'undefined' && Auth.isAuthenticated())
     };
   }

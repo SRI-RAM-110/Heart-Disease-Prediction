@@ -211,9 +211,9 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
     def _clean_snippet(raw_val: str) -> str:
         return re.sub(r"\s+", " ", raw_val).strip()
 
-    # 1. Patient Name (supports "Patient name: X" or table layout "Patient name\nX")
+    # 1. Patient Name (supports "Patient: X", "Patient Name: X", or table layout "Patient name\nX")
     name_match = re.search(
-        r"\b(?:patient\s*name|pt\s*name|patient)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]\s*|\r?\n\s*)([A-Za-z][A-Za-z\.\,\'\-\(\) ]{1,60})",
+        r"(?:\b(?:patient\s*name|pt\s*name)\b\s*(?:[:\-]\s*|\r?\n\s*)|\bpatient\b\s*[:\-]\s*)([A-Za-z][A-Za-z\.\,\'\-\(\) ]{1,60})",
         text,
         re.IGNORECASE,
     )
