@@ -94,29 +94,47 @@ public class FlaskMlClient {
     }
 
     public com.heartrisk.dto.ReportExtractionResponse extractReport(org.springframework.web.multipart.MultipartFile file) {
+        validateMultipartFile(file, java.util.Set.of(".pdf", ".docx", ".doc", ".jpg", ".jpeg", ".png"),
+                "Please select a non-empty medical report file to upload.",
+                "Unsupported file format. Supported formats are: PDF, DOCX, DOC, JPG, JPEG, PNG.");
+        return forwardMultipartFile(file, "/extract-report", com.heartrisk.dto.ReportExtractionResponse.class,
+                "report extraction");
+    }
+
+    public com.heartrisk.dto.BulkPredictionResponse bulkPredict(org.springframework.web.multipart.MultipartFile file) {
+        validateMultipartFile(file, java.util.Set.of(".csv", ".xlsx", ".xls"),
+                "Please select a non-empty CSV or Excel file to upload.",
+                "Unsupported file format. Supported formats are: CSV, XLSX, XLS.");
+        return forwardMultipartFile(file, "/predict-bulk", com.heartrisk.dto.BulkPredictionResponse.class,
+                "bulk prediction");
+    }
+
+    private void validateMultipartFile(org.springframework.web.multipart.MultipartFile file,
+            java.util.Set<String> allowedExtensions, String emptyMsg, String unsupportedMsg) {
         if (file == null || file.isEmpty()) {
-            throw new com.heartrisk.exception.BadRequestException("Please select a non-empty medical report file to upload.");
+            throw new com.heartrisk.exception.BadRequestException(emptyMsg);
         }
-
         String originalFilename = file.getOriginalFilename();
-        if (originalFilename == null) {
-            originalFilename = "report.pdf";
+        if (originalFilename == null || originalFilename.isBlank()) {
+            throw new com.heartrisk.exception.BadRequestException("Invalid filename.");
         }
-
         String lowerName = originalFilename.toLowerCase();
-        if (!lowerName.endsWith(".pdf") && !lowerName.endsWith(".docx") && !lowerName.endsWith(".doc") &&
-            !lowerName.endsWith(".jpg") && !lowerName.endsWith(".jpeg") && !lowerName.endsWith(".png")) {
-            throw new com.heartrisk.exception.BadRequestException("Unsupported file format. Supported formats are: PDF, DOCX, DOC, JPG, JPEG, PNG.");
+        boolean allowed = allowedExtensions.stream().anyMatch(lowerName::endsWith);
+        if (!allowed) {
+            throw new com.heartrisk.exception.BadRequestException(unsupportedMsg);
         }
-
         if (file.getSize() > maxFileSizeBytes) {
             long maxMb = Math.max(1L, maxFileSizeBytes / (1024L * 1024L));
             throw new com.heartrisk.exception.BadRequestException(
                     "Uploaded file exceeds maximum limit of " + maxMb + " MB.");
         }
+    }
 
-        String url = flaskBaseUrl + "/extract-report";
-        logger.info("Invoking ML Report Extraction Service at {} for file '{}' ({} bytes)", url, originalFilename, file.getSize());
+    private <T> T forwardMultipartFile(org.springframework.web.multipart.MultipartFile file,
+            String path, Class<T> responseType, String operationLabel) {
+        String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "upload";
+        String url = flaskBaseUrl + path;
+        logger.info("Invoking ML {} service at {} for file '{}' ({} bytes)", operationLabel, url, originalFilename, file.getSize());
 
         try {
             final String safeFilename = originalFilename;
@@ -134,26 +152,19 @@ public class FlaskMlClient {
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
 
             HttpEntity<org.springframework.util.MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
-
-            ResponseEntity<com.heartrisk.dto.ReportExtractionResponse> response = restTemplate.exchange(
-                    url,
-                    HttpMethod.POST,
-                    requestEntity,
-                    com.heartrisk.dto.ReportExtractionResponse.class
-            );
+            ResponseEntity<T> response = restTemplate.exchange(url, HttpMethod.POST, requestEntity, responseType);
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 return response.getBody();
-            } else {
-                throw new MlServiceException("Report extraction service returned unexpected status: " + response.getStatusCode());
             }
+            throw new MlServiceException("ML " + operationLabel + " service returned unexpected status: " + response.getStatusCode());
 
         } catch (ResourceAccessException e) {
-            logger.error("Unable to connect to ML extraction service at {}: {}", url, e.getMessage());
-            throw new MlServiceException("The report extraction service is temporarily unavailable. Please verify the ML service is running.", e);
+            logger.error("Unable to connect to ML {} service at {}: {}", operationLabel, url, e.getMessage());
+            throw new MlServiceException("The ML " + operationLabel + " service is temporarily unavailable. Please verify the ML service is running.", e);
         } catch (RestClientResponseException e) {
-            logger.error("ML extraction service error {}: {}", e.getStatusCode(), e.getResponseBodyAsString());
-            String errorMsg = "Extraction failed: " + e.getMessage();
+            logger.error("ML {} service error {}: {}", operationLabel, e.getStatusCode(), e.getResponseBodyAsString());
+            String errorMsg = "Processing failed: " + e.getMessage();
             try {
                 com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
                 com.fasterxml.jackson.databind.JsonNode root = mapper.readTree(e.getResponseBodyAsString());
@@ -167,8 +178,8 @@ public class FlaskMlClient {
         } catch (com.heartrisk.exception.BadRequestException e) {
             throw e;
         } catch (Exception e) {
-            logger.error("Unexpected error in report extraction: {}", e.getMessage(), e);
-            throw new MlServiceException("Failed to process medical report.", e);
+            logger.error("Unexpected error in ML {}: {}", operationLabel, e.getMessage(), e);
+            throw new MlServiceException("Failed to process uploaded file.", e);
         }
     }
 }

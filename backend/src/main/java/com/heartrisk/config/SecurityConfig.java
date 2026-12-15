@@ -76,6 +76,7 @@ public class SecurityConfig {
                         // Guest Predictions & Medical Report Upload
                         .requestMatchers(HttpMethod.POST, "/api/predictions").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/predictions/upload-report").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/predictions/bulk").permitAll()
                         
                         // Reports and prediction lookup (ownership check enforced in service layer)
                         .requestMatchers(HttpMethod.GET, "/api/predictions/*/report").permitAll()

@@ -33,6 +33,7 @@ public class PredictionController {
 
     private final PredictionService predictionService;
     private final PdfReportService pdfReportService;
+    private final com.heartrisk.service.FlaskMlClient flaskMlClient;
 
     @PostMapping
     public ResponseEntity<PredictionResponse> createPrediction(@Valid @RequestBody PredictionRequest request) {
@@ -45,6 +46,12 @@ public class PredictionController {
             @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
         com.heartrisk.dto.ReportExtractionResponse response = predictionService.extractMedicalReport(file);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping(value = "/bulk", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<com.heartrisk.dto.BulkPredictionResponse> bulkPredict(
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        return ResponseEntity.ok(flaskMlClient.bulkPredict(file));
     }
 
     @GetMapping

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bulk CSV &amp; Excel Prediction | Heart Disease Prediction</title>
+  <meta name="description" content="Upload CSV or Excel datasets containing multiple patient clinical records for batch heart disease risk scoring and downloadable reports.">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <!-- Application Stylesheets -->
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/prediction.css">
+  <link rel="stylesheet" href="/css/report.css">
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-medical">
+    <div class="container">
+      <a class="navbar-brand" href="/">
+        <div class="brand-icon">
+          <i class="bi bi-heart-pulse-fill"></i>
+        </div>
+        <span>Heart Disease</span><span class="text-primary fw-normal">Prediction</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="navbarMain">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4">
+          <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-house me-1"></i> Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="/prediction.html"><i class="bi bi-activity me-1"></i> Manual Prediction</a></li>
+          <li class="nav-item"><a class="nav-link" href="/report-analysis.html"><i class="bi bi-file-earmark-medical me-1"></i> Medical Report Analysis</a></li>
+          <li class="nav-item"><a class="nav-link active" href="/bulk-prediction.html"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Bulk CSV / Excel</a></li>
+          <li class="nav-item"><a class="nav-link" href="/research.html"><i class="bi bi-journal-medical me-1"></i> Research &amp; Models</a></li>
+        </ul>
+
+        <ul class="navbar-nav ms-auto align-items-lg-center" id="navbar-auth-section"></ul>
+      </div>
+    </div>
+  </nav>
+
+  <main class="py-5">
+    <div class="container">
+
+      <!-- Page Header -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+        <div>
+          <span class="badge bg-primary-subtle text-primary fw-bold px-3 py-1 rounded-pill mb-2">
+            Batch Clinical Risk Screening
+          </span>
+          <h1 class="h2 fw-bold text-white mb-1">Bulk CSV &amp; Excel Prediction Reports</h1>
+          <p class="text-muted small mb-0">Upload a CSV or Excel (.xlsx/.xls) dataset (up to 500 patients) to run batch Gradient Boosting inference and export downloadable reports without saving to history.</p>
+        </div>
+
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-info btn-sm" id="btn-download-template">
+            <i class="bi bi-download me-1"></i> Download Sample CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Alert Container -->
+      <div id="bulk-alert-container"></div>
+
+      <!-- Upload Card -->
+      <section id="bulk-upload-section" class="card-medical p-4 p-md-5 mb-4">
+        <div id="bulk-dropzone" class="upload-dropzone text-center">
+          <div class="upload-icon-circle mx-auto mb-3">
+            <i class="bi bi-file-earmark-spreadsheet text-primary fs-1"></i>
+          </div>
+          <h3 class="h5 fw-bold text-white mb-2">Drag &amp; drop CSV or Excel file here</h3>
+          <p class="text-muted small mb-3">
+            Required columns: <code>age, sex, cp, trestbps, chol, fbs, restecg, thalach, exang, oldpeak, slope, ca, thal</code> (optional: <code>patientName</code>).
+          </p>
+          <div class="d-flex justify-content-center gap-2 flex-wrap mb-3">
+            <span class="badge bg-subtle border border-secondary border-opacity-25 text-light px-3 py-1">.CSV</span>
+            <span class="badge bg-subtle border border-secondary border-opacity-25 text-light px-3 py-1">.XLSX</span>
+            <span class="badge bg-subtle border border-secondary border-opacity-25 text-light px-3 py-1">.XLS</span>
+            <span class="badge bg-subtle border border-secondary border-opacity-25 text-muted px-3 py-1">Max 12 MB / 500 rows</span>
+          </div>
+          <input type="file" id="bulk-file-input" class="d-none" accept=".csv,.xlsx,.xls">
+          <button type="button" class="btn btn-primary px-4 py-2" id="btn-browse-bulk">
+            <i class="bi bi-folder2-open me-2"></i> Select Spreadsheet
+          </button>
+        </div>
+
+        <div id="bulk-file-preview" class="d-none mt-4 p-3 bg-subtle rounded border border-secondary border-opacity-25">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-3">
+              <i class="bi bi-file-earmark-check text-success fs-2"></i>
+              <div>
+                <div class="fw-bold text-white" id="bulk-preview-name">dataset.csv</div>
+                <div class="small text-muted" id="bulk-preview-size">0 KB</div>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-reset-bulk">
+                <i class="bi bi-x-circle me-1"></i> Remove
+              </button>
+              <button type="button" class="btn btn-primary btn-sm px-4" id="btn-run-bulk">
+                <i class="bi bi-cpu me-1"></i> Run Bulk Predictions
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Processing Indicator -->
+      <section id="bulk-processing-section" class="d-none card-medical p-5 text-center mb-4">
+        <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status">
+          <span class="visually-hidden">Processing...</span>
+        </div>
+        <h3 class="h5 fw-bold text-white mb-2">Scoring Patient Records...</h3>
+        <p class="text-muted small mb-0">Validating Cleveland clinical parameters and running Gradient Boosting inference across all rows.</p>
+      </section>
+
+      <!-- Results & Reports Section -->
+      <section id="bulk-results-section" class="d-none">
+        <!-- Summary KPIs -->
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-3">
+            <div class="card-medical p-3 h-100">
+              <div class="text-muted small">Total Rows</div>
+              <div class="h3 fw-bold text-white mb-0" id="stat-total-rows">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card-medical p-3 h-100">
+              <div class="text-muted small">High Risk Detected</div>
+              <div class="h3 fw-bold text-danger mb-0" id="stat-high-risk">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card-medical p-3 h-100">
+              <div class="text-muted small">Low Risk</div>
+              <div class="h3 fw-bold text-success mb-0" id="stat-low-risk">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card-medical p-3 h-100">
+              <div class="text-muted small">Validation Errors</div>
+              <div class="h3 fw-bold text-warning mb-0" id="stat-error-rows">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Export & Filter Toolbar -->
+        <div class="card-medical p-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div>
+              <h2 class="h5 fw-bold text-white mb-1">Batch Prediction Results</h2>
+              <div class="small text-muted" id="bulk-result-subtitle">Model: Gradient Boosting</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-success btn-sm" id="btn-export-csv">
+                <i class="bi bi-filetype-csv me-1"></i> Download CSV Report
+              </button>
+              <button type="button" class="btn btn-outline-success btn-sm" id="btn-export-xlsx">
+                <i class="bi bi-file-earmark-excel me-1"></i> Download Excel (.xlsx)
+              </button>
+              <button type="button" class="btn btn-outline-light btn-sm" id="btn-print-report">
+                <i class="bi bi-printer me-1"></i> Print / Save PDF
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-new-bulk">
+                <i class="bi bi-arrow-repeat me-1"></i> New Upload
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <input type="text" id="bulk-search-input" class="form-control form-control-sm" placeholder="Filter by patient name or row number...">
+            </div>
+            <div class="col-md-4">
+              <select id="bulk-filter-select" class="form-select form-select-sm">
+                <option value="ALL">All Rows</option>
+                <option value="HIGH">High Risk Only</option>
+                <option value="LOW">Low Risk Only</option>
+                <option value="ERROR">Validation Errors Only</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Patient</th>
+                  <th>Age / Sex</th>
+                  <th>BP / Chol / MaxHR</th>
+                  <th>Risk Probability</th>
+                  <th>Assessment</th>
+                  <th>Status / Notes</th>
+                </tr>
+              </thead>
+              <tbody id="bulk-results-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer-medical py-4 mt-auto">
+    <div class="container text-center text-muted small">
+      <div class="mb-2">
+        <span>&copy; 2026 Heart Disease Prediction System. Final Year Engineering Project.</span>
+      </div>
+      <div>
+        <span>AI Research Prototype grounded on Cleveland Heart Disease Database. Not a replacement for professional clinical judgment.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/bulk-prediction.js"></script>
+</body>
+</html>

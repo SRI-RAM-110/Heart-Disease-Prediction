@@ -240,4 +240,47 @@ def test_extract_report_unsupported_extension_rejected(client):
     res = response.get_json()
     assert "Unsupported file extension" in res.get("message", "")
 
+def test_predict_bulk_csv_mixed_rows(client):
+    csv_text = (
+        "patientName,age,sex,cp,trestbps,chol,fbs,restecg,thalach,exang,oldpeak,slope,ca,thal\n"
+        "High Risk Patient,67,1,4,160,286,0,2,108,1,2.5,2,2,7\n"
+        "Low Risk Patient,37,0,2,115,180,0,0,175,0,0.0,1,0,3\n"
+        "Invalid Row,250,1,4,160,286,0,2,108,1,2.5,2,2,7\n"
+    ).encode("utf-8")
+    response = client.post("/predict-bulk", data={"file": (io.BytesIO(csv_text), "patients.csv")}, content_type="multipart/form-data")
+    assert response.status_code == 200
+    res = response.get_json()
+    assert res["totalRows"] == 3
+    assert res["successCount"] == 2
+    assert res["errorCount"] == 1
+    assert res["highRiskCount"] == 1
+    assert res["lowRiskCount"] == 1
+    assert res["results"][0]["riskLevel"] == "High Risk"
+    assert res["results"][1]["riskLevel"] == "Low Risk"
+    assert res["results"][2]["status"] == "ERROR"
+
+def test_predict_bulk_excel_xlsx(client):
+    import pandas as pd
+    df = pd.DataFrame([{
+        "patientName": "Excel Patient",
+        "age": 63, "sex": 1, "cp": 1, "trestbps": 140, "chol": 254,
+        "fbs": 1, "restecg": 0, "thalach": 128, "exang": 1, "oldpeak": 2.1,
+        "slope": 2, "ca": 2, "thal": 7
+    }])
+    buf = io.BytesIO()
+    df.to_excel(buf, index=False, engine="openpyxl")
+    buf.seek(0)
+    response = client.post("/predict-bulk", data={"file": (buf, "patients.xlsx")}, content_type="multipart/form-data")
+    assert response.status_code == 200
+    res = response.get_json()
+    assert res["totalRows"] == 1
+    assert res["successCount"] == 1
+    assert res["results"][0]["patientName"] == "Excel Patient"
+    assert res["results"][0]["prediction"] == 1
+
+def test_predict_bulk_unsupported_extension(client):
+    response = client.post("/predict-bulk", data={"file": (io.BytesIO(b"abc"), "patients.txt")}, content_type="multipart/form-data")
+    assert response.status_code == 400
+
+
 

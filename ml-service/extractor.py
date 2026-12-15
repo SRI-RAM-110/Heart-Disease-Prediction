@@ -205,26 +205,30 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
     extracted: Dict[str, Any] = {}
     field_metadata: Dict[str, Dict[str, Any]] = {}
 
-    # Normalize whitespace
+    # Normalize whitespace (preserve newlines for table/line structure)
     text = re.sub(r"[ \t]+", " ", raw_text)
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
 
-    # 1. Patient Name
-    # Match on same line only
-    name_match = re.search(r"(?:patient\s*name|pt\s*name|patient)\s*[:\-]\s*([A-Za-z\.\,\'\- ]+)", text, re.IGNORECASE)
+    def _clean_snippet(raw_val: str) -> str:
+        return re.sub(r"\s+", " ", raw_val).strip()
+
+    # 1. Patient Name (supports "Patient name: X" or table layout "Patient name\nX")
+    name_match = re.search(
+        r"\b(?:patient\s*name|pt\s*name|patient)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]\s*|\r?\n\s*)([A-Za-z][A-Za-z\.\,\'\-\(\) ]{1,60})",
+        text,
+        re.IGNORECASE,
+    )
     if name_match:
         val = name_match.group(1).splitlines()[0].strip()
-        # Clean off trailing labels like Age, Gender, DOB
-        val = re.split(r"\b(?:age|gender|sex|dob|date)\b", val, flags=re.IGNORECASE)[0].strip()
-        if len(val) >= 2 and not re.search(r"^(?:report|hospital|clinic|doctor|date|age|male|female)$", val, re.IGNORECASE):
+        val = re.split(r"\b(?:age|gender|sex|dob|date|patient\s*id|id)\b", val, flags=re.IGNORECASE)[0].strip()
+        if len(val) >= 2 and not re.search(r"^(?:report|hospital|clinic|doctor|date|age|male|female|recorded\s*value|field|id)$", val, re.IGNORECASE):
             extracted["patientName"] = val
             field_metadata["patientName"] = {"raw": val, "status": "extracted", "confidence": "high"}
 
     if "patientName" not in extracted or not extracted["patientName"]:
-        name_match2 = re.search(r"\bName\s*[:\-]\s*([A-Za-z\.\,\'\- ]+)", text)
+        name_match2 = re.search(r"\bName\b\s*[:\-]\s*([A-Za-z][A-Za-z\.\,\'\-\(\) ]{1,60})", text)
         if name_match2:
             val = name_match2.group(1).splitlines()[0].strip()
-            val = re.split(r"\b(?:age|gender|sex|dob|date)\b", val, flags=re.IGNORECASE)[0].strip()
+            val = re.split(r"\b(?:age|gender|sex|dob|date|patient\s*id)\b", val, flags=re.IGNORECASE)[0].strip()
             if len(val) >= 2:
                 extracted["patientName"] = val
                 field_metadata["patientName"] = {"raw": val, "status": "extracted", "confidence": "medium"}
@@ -235,8 +239,8 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
             extracted["patientName"] = None
             field_metadata["patientName"] = {"raw": None, "status": "missing", "confidence": "none"}
 
-    # 2. Age
-    age_match = re.search(r"(?:age|patient\s*age)\s*[:\-\/]?\s*(\d{1,3})\s*(?:years?|yrs?|yo\b)?", text, re.IGNORECASE)
+    # 2. Age (require word boundary so "Page 1" never matches "age 1")
+    age_match = re.search(r"\b(?:age|patient\s*age)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-\/]|\r?\n)?\s*(\d{1,3})\s*(?:years?|yrs?|yo\b)?", text, re.IGNORECASE)
     if not age_match:
         age_match = re.search(r"\b(\d{1,3})\s*(?:years?\s*old|yrs?\s*old|y\.?o\.?)\b", text, re.IGNORECASE)
     if age_match:
@@ -252,7 +256,7 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
         field_metadata["age"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 3. Biological Sex
-    sex_match = re.search(r"(?:sex|gender)\s*[:\-\/]?\s*(male|female|m\b|f\b)", text, re.IGNORECASE)
+    sex_match = re.search(r"\b(?:biological\s*sex|sex|gender)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-\/]|\r?\n)?\s*(male|female|m\b|f\b|1\b|0\b)", text, re.IGNORECASE)
     if not sex_match:
         if re.search(r"\b(male|gentleman|mr\.)\b", text, re.IGNORECASE):
             extracted["sex"] = 1
@@ -265,7 +269,7 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
             field_metadata["sex"] = {"raw": None, "status": "missing", "confidence": "none"}
     else:
         sex_token = sex_match.group(1).lower()
-        if sex_token in ["male", "m"]:
+        if sex_token in ["male", "m", "1"]:
             extracted["sex"] = 1
             field_metadata["sex"] = {"raw": sex_match.group(1), "status": "extracted", "confidence": "high", "interpreted": "1 (Male)"}
         else:
@@ -273,21 +277,22 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
             field_metadata["sex"] = {"raw": sex_match.group(1), "status": "extracted", "confidence": "high", "interpreted": "0 (Female)"}
 
     # 4. Chest Pain Type (cp: 1=typical angina, 2=atypical angina, 3=non-anginal pain, 4=asymptomatic)
-    cp_match = re.search(r"(?:chest\s*pain(?:\s*type)?|angina(?:\s*type)?|precordial\s*pain)\s*[:\-]?\s*([A-Za-z0-9\s\-\(\)]+)", text, re.IGNORECASE)
+    cp_match = re.search(r"\b(?:chest\s*pain(?:\s*type)?|angina(?:\s*type)?|precordial\s*pain|cp)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*([A-Za-z0-9\s\-\:\(\)]+)", text, re.IGNORECASE)
     if cp_match:
-        cp_snippet = cp_match.group(1).lower()
-        if "atypical angina" in cp_snippet or "type 2" in cp_snippet or "atypical" in cp_snippet:
+        cp_raw = _clean_snippet(cp_match.group(1).splitlines()[0])
+        cp_snippet = cp_raw.lower()
+        if "atypical angina" in cp_snippet or "type 2" in cp_snippet or "atypical" in cp_snippet or re.match(r"^2\b", cp_snippet):
             extracted["cp"] = 2
-            field_metadata["cp"] = {"raw": cp_match.group(1).strip()[:30], "status": "extracted", "confidence": "high", "interpreted": "2: Atypical Angina"}
-        elif "non-anginal" in cp_snippet or "non anginal" in cp_snippet or "type 3" in cp_snippet:
+            field_metadata["cp"] = {"raw": cp_raw[:40], "status": "extracted", "confidence": "high", "interpreted": "2: Atypical Angina"}
+        elif "non-anginal" in cp_snippet or "non anginal" in cp_snippet or "type 3" in cp_snippet or re.match(r"^3\b", cp_snippet):
             extracted["cp"] = 3
-            field_metadata["cp"] = {"raw": cp_match.group(1).strip()[:30], "status": "extracted", "confidence": "high", "interpreted": "3: Non-Anginal Pain"}
-        elif "asymptomatic" in cp_snippet or "type 4" in cp_snippet or "none" in cp_snippet or "silent" in cp_snippet:
+            field_metadata["cp"] = {"raw": cp_raw[:40], "status": "extracted", "confidence": "high", "interpreted": "3: Non-Anginal Pain"}
+        elif "asymptomatic" in cp_snippet or "type 4" in cp_snippet or "none" in cp_snippet or "silent" in cp_snippet or re.match(r"^4\b", cp_snippet):
             extracted["cp"] = 4
-            field_metadata["cp"] = {"raw": cp_match.group(1).strip()[:30], "status": "extracted", "confidence": "high", "interpreted": "4: Asymptomatic"}
-        elif "typical angina" in cp_snippet or "type 1" in cp_snippet or "typical" in cp_snippet:
+            field_metadata["cp"] = {"raw": cp_raw[:40], "status": "extracted", "confidence": "high", "interpreted": "4: Asymptomatic"}
+        elif "typical angina" in cp_snippet or "type 1" in cp_snippet or "typical" in cp_snippet or re.match(r"^1\b", cp_snippet):
             extracted["cp"] = 1
-            field_metadata["cp"] = {"raw": cp_match.group(1).strip()[:30], "status": "extracted", "confidence": "high", "interpreted": "1: Typical Angina"}
+            field_metadata["cp"] = {"raw": cp_raw[:40], "status": "extracted", "confidence": "high", "interpreted": "1: Typical Angina"}
     if "cp" not in extracted:
         if re.search(r"\basymptomatic(?:\s*chest\s*pain)?\b", text, re.IGNORECASE):
             extracted["cp"] = 4
@@ -306,15 +311,15 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
             field_metadata["cp"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 5. Resting Blood Pressure (trestbps)
-    bp_match = re.search(r"(?:resting\s*bp|blood\s*pressure|resting\s*blood\s*pressure|admission\s*resting\s*bp|trestbps|b\.?p\.?)\s*[:\-]?\s*(\d{2,3})(?:\s*[\/\-]\s*\d{2,3})?\s*(?:mm\s*hg)?", text, re.IGNORECASE)
+    bp_match = re.search(r"\b(?:resting\s*bp|blood\s*pressure|resting\s*blood\s*pressure|admission\s*resting\s*bp|trestbps|b\.?p\.?)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*(\d{2,3})(?:\s*[\/\-]\s*\d{2,3})?\s*(?:mm\s*hg)?", text, re.IGNORECASE)
     if bp_match:
         sys_bp = float(bp_match.group(1))
         if 50 <= sys_bp <= 300:
             extracted["trestbps"] = sys_bp
-            field_metadata["trestbps"] = {"raw": bp_match.group(0).strip(), "status": "extracted", "confidence": "high", "unit": "mm Hg"}
+            field_metadata["trestbps"] = {"raw": _clean_snippet(bp_match.group(0)), "status": "extracted", "confidence": "high", "unit": "mm Hg"}
         else:
             warnings.append(f"Resting BP ({sys_bp}) is outside typical clinical bounds [50, 300]. Marked for review.")
-            field_metadata["trestbps"] = {"raw": bp_match.group(0).strip(), "status": "requires_review", "confidence": "low"}
+            field_metadata["trestbps"] = {"raw": _clean_snippet(bp_match.group(0)), "status": "requires_review", "confidence": "low"}
     else:
         bp_match2 = re.search(r"\b(\d{2,3})\s*\/\s*(\d{2,3})\s*(?:mm\s*hg)?\b", text, re.IGNORECASE)
         if bp_match2:
@@ -327,19 +332,17 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
             field_metadata["trestbps"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 6. Serum Cholesterol (chol)
-    # "Total Cholesterol: 240 mg/dL", "Cholesterol: 5.2 mmol/L", "Serum Cholesterol: 210"
-    chol_match = re.search(r"(?:total\s*cholesterol|serum\s*cholesterol|cholesterol|chol)\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*(mg\s*\/\s*d[lL]|mmol\s*\/\s*[lL])?", text, re.IGNORECASE)
+    chol_match = re.search(r"\b(?:total\s*(?:serum\s*)?cholesterol|serum\s*cholesterol|cholesterol|chol)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*(\d+(?:\.\d+)?)\s*(mg\s*\/\s*d[lL]|mmol\s*\/\s*[lL])?", text, re.IGNORECASE)
     if chol_match:
         val_str = chol_match.group(1)
         unit_str = (chol_match.group(2) or "").lower().replace(" ", "")
         val_num = float(val_str)
 
         if "mmol" in unit_str or (val_num < 15 and unit_str == ""):
-            # mmol/L detected or strongly suspected (values typically 3.0 to 10.0)
             converted = round(val_num * 38.67, 1)
             extracted["chol"] = converted
             field_metadata["chol"] = {
-                "raw": f"{val_str} {unit_str}",
+                "raw": f"{val_str} {unit_str}".strip(),
                 "status": "requires_review",
                 "confidence": "medium",
                 "unit": "mg/dl (converted from mmol/L)",
@@ -358,15 +361,24 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
         field_metadata["chol"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 7. Fasting Blood Sugar > 120 (fbs: 1=true, 0=false)
-    fbs_match = re.search(r"(?:fasting\s*blood\s*sugar|fasting\s*glucose|fasting\s*plasma\s*glucose|fbs)\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*(mg\s*\/\s*d[lL]|mmol\s*\/\s*[lL])?", text, re.IGNORECASE)
+    fbs_match = re.search(r"\b(?:fasting\s*blood\s*sugar|fasting\s*glucose|fasting\s*plasma\s*glucose|fbs)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*(\d+(?:\.\d+)?)\s*(mg\s*\/\s*d[lL]|mmol\s*\/\s*[lL])?", text, re.IGNORECASE)
     if fbs_match:
         val_str = fbs_match.group(1)
         unit_str = (fbs_match.group(2) or "").lower().replace(" ", "")
         fbs_num = float(val_str)
-        if "mmol" in unit_str or fbs_num < 20:
+        if fbs_num in (0.0, 1.0) and unit_str == "":
+            is_high = int(fbs_num)
+            field_metadata["fbs"] = {
+                "raw": val_str,
+                "status": "extracted",
+                "confidence": "high",
+                "interpreted": f"{is_high} ({'FBS > 120 mg/dl' if is_high == 1 else 'Normal <= 120 mg/dl'})"
+            }
+            extracted["fbs"] = is_high
+        elif "mmol" in unit_str or (fbs_num < 20 and unit_str == ""):
             is_high = 1 if fbs_num > 6.66 else 0
             field_metadata["fbs"] = {
-                "raw": f"{val_str} {unit_str}",
+                "raw": f"{val_str} {unit_str}".strip(),
                 "status": "extracted",
                 "confidence": "high",
                 "interpreted": f"{is_high} ({'FBS > 120 mg/dl' if is_high == 1 else 'Normal <= 120 mg/dl'})",
@@ -383,7 +395,6 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
             }
             extracted["fbs"] = is_high
     else:
-        # Check text qualitative descriptors
         if re.search(r"\bfasting\s*(?:blood\s*)?sugar\s*[:\-]?\s*(?:elevated|high|diabetes)\b", text, re.IGNORECASE):
             extracted["fbs"] = 1
             field_metadata["fbs"] = {"raw": "high/elevated", "status": "extracted", "confidence": "medium", "interpreted": "1 (Elevated > 120)"}
@@ -395,19 +406,19 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
             field_metadata["fbs"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 8. Resting ECG (restecg: 0=normal, 1=ST-T abnormality, 2=LV hypertrophy)
-    ecg_match = re.search(r"(?:resting\s*e[ck]g|electrocardiogram)\s*[:\-]?\s*([A-Za-z0-9\s\-\,]+)", text, re.IGNORECASE)
-    ecg_snippet = (ecg_match.group(1) if ecg_match else "").lower()
-    if "left ventricular hypertrophy" in ecg_snippet or "lvh" in ecg_snippet or "hypertrophy" in ecg_snippet or "estes" in ecg_snippet:
+    ecg_match = re.search(r"\b(?:resting\s*(?:e[ck]g|electrocardiogram)|restecg)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*([A-Za-z0-9\s\-\:\,]+)", text, re.IGNORECASE)
+    ecg_raw = _clean_snippet(ecg_match.group(1).splitlines()[0]) if ecg_match else ""
+    ecg_snippet = ecg_raw.lower()
+    if "left ventricular hypertrophy" in ecg_snippet or "lvh" in ecg_snippet or "hypertrophy" in ecg_snippet or "estes" in ecg_snippet or re.match(r"^2\b", ecg_snippet):
         extracted["restecg"] = 2
-        field_metadata["restecg"] = {"raw": "LVH", "status": "extracted", "confidence": "high", "interpreted": "2: LV Hypertrophy"}
-    elif "st-t" in ecg_snippet or "st depression" in ecg_snippet or "t wave inversion" in ecg_snippet or "abnormality" in ecg_snippet:
+        field_metadata["restecg"] = {"raw": ecg_raw or "LVH", "status": "extracted", "confidence": "high", "interpreted": "2: LV Hypertrophy"}
+    elif "st-t" in ecg_snippet or "st depression" in ecg_snippet or "t wave inversion" in ecg_snippet or "abnormality" in ecg_snippet or re.match(r"^1\b", ecg_snippet):
         extracted["restecg"] = 1
-        field_metadata["restecg"] = {"raw": "ST-T abnormality", "status": "extracted", "confidence": "high", "interpreted": "1: ST-T Wave Abnormality"}
-    elif "normal" in ecg_snippet or "unremarkable" in ecg_snippet or "within normal limits" in ecg_snippet or "wnl" in ecg_snippet:
+        field_metadata["restecg"] = {"raw": ecg_raw or "ST-T abnormality", "status": "extracted", "confidence": "high", "interpreted": "1: ST-T Wave Abnormality"}
+    elif "normal" in ecg_snippet or "unremarkable" in ecg_snippet or "within normal limits" in ecg_snippet or "wnl" in ecg_snippet or re.match(r"^0\b", ecg_snippet):
         extracted["restecg"] = 0
-        field_metadata["restecg"] = {"raw": "normal", "status": "extracted", "confidence": "high", "interpreted": "0: Normal"}
+        field_metadata["restecg"] = {"raw": ecg_raw or "normal", "status": "extracted", "confidence": "high", "interpreted": "0: Normal"}
     else:
-        # Search whole text
         if re.search(r"\bleft\s*ventricular\s*hypertrophy\b|\bLVH\b", text, re.IGNORECASE):
             extracted["restecg"] = 2
             field_metadata["restecg"] = {"raw": "LVH in text", "status": "extracted", "confidence": "medium", "interpreted": "2: LV Hypertrophy"}
@@ -422,7 +433,7 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
             field_metadata["restecg"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 9. Maximum Heart Rate (thalach)
-    hr_match = re.search(r"(?:max(?:imum)?\s*heart\s*rate(?:\s*achieved)?|peak\s*(?:heart\s*rate|h\.?r\.?)|max\s*(?:heart\s*rate|h\.?r\.?)|thalach)\s*[:\-]?\s*(\d{2,3})\s*(?:bpm)?", text, re.IGNORECASE)
+    hr_match = re.search(r"\b(?:max(?:imum)?\s*heart\s*rate(?:\s*achieved)?|peak\s*(?:heart\s*rate|h\.?r\.?)|max\s*(?:heart\s*rate|h\.?r\.?)|thalach)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*(\d{2,3})\s*(?:bpm|beats\s*per\s*minute)?", text, re.IGNORECASE)
     if hr_match:
         hr_val = float(hr_match.group(1))
         if 40 <= hr_val <= 260:
@@ -436,18 +447,26 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
         field_metadata["thalach"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 10. Exercise-Induced Angina (exang: 1=yes, 0=no)
-    exang_match = re.search(r"(?:exercise[- ]induced\s*angina|exercise\s*angina|exang)\s*[:\-]?\s*(yes|no|positive|negative|present|absent|true|false)", text, re.IGNORECASE)
-    if exang_match:
-        token = exang_match.group(1).lower()
-        is_yes = 1 if token in ["yes", "positive", "present", "true"] else 0
-        extracted["exang"] = is_yes
-        field_metadata["exang"] = {"raw": exang_match.group(1), "status": "extracted", "confidence": "high", "interpreted": f"{is_yes} ({'Yes' if is_yes == 1 else 'No'})"}
-    else:
+    exang_match = re.search(r"\b(?:exercise[- ]induced\s*angina|exercise\s*angina|exang)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*(?:(0|1)\s*[:\-]?\s*)?(yes|no|positive|negative|present|absent|true|false|0\b|1\b)?", text, re.IGNORECASE)
+    if exang_match and (exang_match.group(1) is not None or exang_match.group(2) is not None):
+        code_tok = exang_match.group(1)
+        word_tok = (exang_match.group(2) or "").lower()
+        if word_tok in ["yes", "positive", "present", "true", "1"] or code_tok == "1":
+            is_yes = 1
+        elif word_tok in ["no", "negative", "absent", "false", "0"] or code_tok == "0":
+            is_yes = 0
+        else:
+            is_yes = None
+        if is_yes is not None:
+            extracted["exang"] = is_yes
+            raw_ex = _clean_snippet(f"{code_tok or ''} {exang_match.group(2) or ''}")
+            field_metadata["exang"] = {"raw": raw_ex, "status": "extracted", "confidence": "high", "interpreted": f"{is_yes} ({'Yes' if is_yes == 1 else 'No'})"}
+    if "exang" not in extracted:
         extracted["exang"] = None
         field_metadata["exang"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 11. ST Depression (oldpeak)
-    oldpeak_match = re.search(r"(?:st\s*(?:segment\s*)?depression(?:\s*\(?[^:\n\r\)]*\)?)?|oldpeak(?:\s*\(?[^:\n\r\)]*\)?)?)\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*(?:mm)?", text, re.IGNORECASE)
+    oldpeak_match = re.search(r"\b(?:st\s*(?:segment\s*)?depression|oldpeak)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*(\d+(?:\.\d+)?)\s*(?:mm)?", text, re.IGNORECASE)
     if oldpeak_match:
         op_val = float(oldpeak_match.group(1))
         if 0.0 <= op_val <= 12.0:
@@ -461,20 +480,19 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
         field_metadata["oldpeak"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 12. ST Segment Slope (slope: 1=upsloping, 2=flat, 3=downsloping)
-    slope_match = re.search(r"(?:slope(?:\s*of[^:\n\r]+)?|st\s*slope|peak\s*exercise\s*slope)\s*[:\-]?\s*([A-Za-z0-9\s\(\)\-]+)", text, re.IGNORECASE)
-    slope_snippet = (slope_match.group(1) if slope_match else "").lower()
-    if "flat" in slope_snippet or "horizontal" in slope_snippet or "type 2" in slope_snippet:
+    slope_match = re.search(r"\b(?:peak\s*(?:exercise\s*)?st\s*(?:segment\s*)?slope|slope\s*of\s*peak[^:\n\r]*|st\s*slope|slope)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*([A-Za-z0-9\s\:\(\)\-]+)", text, re.IGNORECASE)
+    slope_raw = _clean_snippet(slope_match.group(1).splitlines()[0]) if slope_match else ""
+    slope_snippet = slope_raw.lower()
+    if "flat" in slope_snippet or "horizontal" in slope_snippet or "type 2" in slope_snippet or re.match(r"^2\b", slope_snippet):
         extracted["slope"] = 2
-        field_metadata["slope"] = {"raw": "flat", "status": "extracted", "confidence": "high", "interpreted": "2: Flat"}
-    elif "downsloping" in slope_snippet or "type 3" in slope_snippet:
+        field_metadata["slope"] = {"raw": slope_raw or "flat", "status": "extracted", "confidence": "high", "interpreted": "2: Flat"}
+    elif "downsloping" in slope_snippet or "type 3" in slope_snippet or re.match(r"^3\b", slope_snippet):
         extracted["slope"] = 3
-        field_metadata["slope"] = {"raw": "downsloping", "status": "extracted", "confidence": "high", "interpreted": "3: Downsloping"}
-    elif "upsloping" in slope_snippet or "type 1" in slope_snippet or re.search(r"\bup\b", slope_snippet):
+        field_metadata["slope"] = {"raw": slope_raw or "downsloping", "status": "extracted", "confidence": "high", "interpreted": "3: Downsloping"}
+    elif "upsloping" in slope_snippet or "type 1" in slope_snippet or re.search(r"\bup\b", slope_snippet) or re.match(r"^1\b", slope_snippet):
         extracted["slope"] = 1
-        field_metadata["slope"] = {"raw": "upsloping", "status": "extracted", "confidence": "high", "interpreted": "1: Upsloping"}
-
+        field_metadata["slope"] = {"raw": slope_raw or "upsloping", "status": "extracted", "confidence": "high", "interpreted": "1: Upsloping"}
     else:
-        # Check text
         if re.search(r"\bupsloping\s*ST\b", text, re.IGNORECASE):
             extracted["slope"] = 1
             field_metadata["slope"] = {"raw": "upsloping ST", "status": "extracted", "confidence": "medium", "interpreted": "1: Upsloping"}
@@ -489,7 +507,7 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
             field_metadata["slope"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 13. Number of Major Fluoroscopy Vessels (ca: 0, 1, 2, 3, or '?')
-    ca_match = re.search(r"(?:(?:major\s*)?vessels[^:\n\r]*|fluoroscopy[^:\n\r]*|ca)\s*[:\-]?\s*([0-3]|\?)", text, re.IGNORECASE)
+    ca_match = re.search(r"\b(?:(?:fluoroscopy\s*)?(?:major\s*)?vessels(?:\s*colored[^:\n\r]*)?|fluoroscopy[^:\n\r]*|ca)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*([0-3]|\?)", text, re.IGNORECASE)
     if ca_match:
         ca_val = str(ca_match.group(1)).strip()
         extracted["ca"] = ca_val
@@ -499,23 +517,22 @@ def parse_clinical_data(raw_text: str) -> Dict[str, Any]:
         field_metadata["ca"] = {"raw": None, "status": "missing", "confidence": "none"}
 
     # 14. Thallium Defect (thal: 3=normal, 6=fixed defect, 7=reversible defect, or '?')
-    thal_match = re.search(r"(?:thallium[^:\n\r]*|thal(?:\s*defect)?)\s*[:\-]?\s*([A-Za-z0-9\s\?\(\)\-]+)", text, re.IGNORECASE)
-
-    thal_snippet = (thal_match.group(1) if thal_match else "").lower()
-    if "reversible defect" in thal_snippet or "reversible" in thal_snippet or "type 7" in thal_snippet:
+    thal_match = re.search(r"\b(?:thallium(?:\s*(?:scintigraphy|stress\s*test|heart\s*defect|defect))?|thal(?:\s*defect)?)\b\s*(?:\([^)\n]*\)\s*)?(?:[:\-]|\r?\n)?\s*([A-Za-z0-9\s\:\?\(\)\-]+)", text, re.IGNORECASE)
+    thal_raw = _clean_snippet(thal_match.group(1).splitlines()[0]) if thal_match else ""
+    thal_snippet = thal_raw.lower()
+    if "reversible defect" in thal_snippet or "reversible" in thal_snippet or "type 7" in thal_snippet or re.match(r"^7\b", thal_snippet):
         extracted["thal"] = "7"
-        field_metadata["thal"] = {"raw": "reversible defect", "status": "extracted", "confidence": "high", "interpreted": "7: Reversible Defect"}
-    elif "fixed defect" in thal_snippet or "fixed" in thal_snippet or "type 6" in thal_snippet:
+        field_metadata["thal"] = {"raw": thal_raw or "reversible defect", "status": "extracted", "confidence": "high", "interpreted": "7: Reversible Defect"}
+    elif "fixed defect" in thal_snippet or "fixed" in thal_snippet or "type 6" in thal_snippet or re.match(r"^6\b", thal_snippet):
         extracted["thal"] = "6"
-        field_metadata["thal"] = {"raw": "fixed defect", "status": "extracted", "confidence": "high", "interpreted": "6: Fixed Defect"}
-    elif "normal" in thal_snippet or "type 3" in thal_snippet:
+        field_metadata["thal"] = {"raw": thal_raw or "fixed defect", "status": "extracted", "confidence": "high", "interpreted": "6: Fixed Defect"}
+    elif "normal" in thal_snippet or "type 3" in thal_snippet or re.match(r"^3\b", thal_snippet):
         extracted["thal"] = "3"
-        field_metadata["thal"] = {"raw": "normal", "status": "extracted", "confidence": "high", "interpreted": "3: Normal"}
+        field_metadata["thal"] = {"raw": thal_raw or "normal", "status": "extracted", "confidence": "high", "interpreted": "3: Normal"}
     elif "?" in thal_snippet or "unknown" in thal_snippet:
         extracted["thal"] = "?"
-        field_metadata["thal"] = {"raw": "unknown", "status": "extracted", "confidence": "medium", "interpreted": "Unknown (?)"}
+        field_metadata["thal"] = {"raw": thal_raw or "unknown", "status": "extracted", "confidence": "medium", "interpreted": "Unknown (?)"}
     else:
-        # Search text
         if re.search(r"\breversible\s*defect\b", text, re.IGNORECASE):
             extracted["thal"] = "7"
             field_metadata["thal"] = {"raw": "reversible defect in text", "status": "extracted", "confidence": "medium", "interpreted": "7: Reversible Defect"}

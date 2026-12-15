@@ -1,4 +1,5 @@
 import os
+import io
 import sys
 import logging
 from flask import Flask, request, jsonify
@@ -341,6 +342,27 @@ def model_info():
         }
     }), 200
 
+def run_single_inference(data):
+    """Run validated feature construction and model inference for one patient record."""
+    input_matrix = construct_feature_vector(data)
+    raw_pred = int(model.predict(input_matrix)[0])
+
+    if hasattr(model, "predict_proba"):
+        probs = model.predict_proba(input_matrix)[0]
+        probability = round(float(probs[1]), 4)
+    else:
+        probability = 1.0 if raw_pred == 1 else 0.0
+
+    label = "Heart Disease Detected" if raw_pred == 1 else "No Heart Disease Detected"
+    risk_level = "High Risk" if raw_pred == 1 else "Low Risk"
+    return {
+        "prediction": raw_pred,
+        "label": label,
+        "probability": probability,
+        "riskLevel": risk_level,
+    }
+
+
 @app.route("/predict", methods=["POST"])
 def predict():
     """
@@ -366,34 +388,17 @@ def predict():
                 "details": validation_errors
             }), 400
 
-        # Construct deterministic feature vector
-        input_matrix = construct_feature_vector(data)
-
-        # Generate model prediction
-        raw_pred = int(model.predict(input_matrix)[0])
-
-        # Generate model probability
-        probability = None
-        if hasattr(model, "predict_proba"):
-            probs = model.predict_proba(input_matrix)[0]
-            probability = round(float(probs[1]), 4)  # probability of Heart Disease (class 1)
-        else:
-            # Fallback for models without predict_proba
-            probability = 1.0 if raw_pred == 1 else 0.0
-
-        label = "Heart Disease Detected" if raw_pred == 1 else "No Heart Disease Detected"
-        risk_level = "High Risk" if raw_pred == 1 else "Low Risk"
-
-        logger.info(f"Prediction generated: label='{label}', proba={probability}")
+        result = run_single_inference(data)
+        logger.info(f"Prediction generated: label='{result['label']}', proba={result['probability']}")
 
         return jsonify({
-            "prediction": raw_pred,
-            "label": label,
-            "probability": probability,
-            "riskLevel": risk_level,
+            "prediction": result["prediction"],
+            "label": result["label"],
+            "probability": result["probability"],
+            "riskLevel": result["riskLevel"],
             "model": MODEL_NAME,
             "modelVersion": MODEL_VERSION,
-            "featureImportance": model_feature_importances[:5]  # Top 5 influential model features for reference
+            "featureImportance": model_feature_importances[:5]
         }), 200
 
     except Exception as e:
@@ -402,6 +407,139 @@ def predict():
             "error": "An internal ML inference error occurred.",
             "message": "Internal ML inference error."
         }), 500
+
+
+MAX_BULK_ROWS = 500
+CLINICAL_FIELDS = [
+    "age", "sex", "cp", "trestbps", "chol", "fbs",
+    "restecg", "thalach", "exang", "oldpeak", "slope", "ca", "thal"
+]
+
+
+def _normalize_col(name):
+    return str(name).strip().lower().replace("_", "").replace(" ", "").replace("-", "")
+
+
+def _clean_cell(val):
+    if val is None or pd.isna(val):
+        return None
+    if isinstance(val, (float, np.floating)) and float(val).is_integer():
+        return int(val)
+    return val
+
+
+@app.route("/predict-bulk", methods=["POST"])
+def predict_bulk():
+    """
+    Bulk inference endpoint. Accepts a CSV or Excel (.xlsx/.xls) file,
+    validates and scores each row without persisting to any database,
+    and returns per-row predictions plus summary counts.
+    """
+    if not inference_ready:
+        return jsonify({"error": "ML Service is not ready to perform inference.", "status": "DOWN"}), 503
+
+    if "file" not in request.files:
+        return jsonify({"error": "No file uploaded. Please upload a file with the multipart key 'file'."}), 400
+
+    uploaded_file = request.files["file"]
+    filename = uploaded_file.filename or ""
+    if not filename.strip():
+        return jsonify({"error": "Invalid or empty filename."}), 400
+
+    lower_name = filename.lower()
+    if not (lower_name.endswith(".csv") or lower_name.endswith(".xlsx") or lower_name.endswith(".xls")):
+        return jsonify({"error": "Unsupported file format. Please upload a CSV (.csv) or Excel (.xlsx, .xls) file."}), 400
+
+    file_bytes = uploaded_file.read()
+    if len(file_bytes) == 0:
+        return jsonify({"error": "Uploaded file is empty (0 bytes)."}), 400
+    if len(file_bytes) > MAX_FILE_SIZE:
+        return jsonify({"error": f"Uploaded file exceeds maximum limit of {MAX_FILE_SIZE // (1024 * 1024)} MB."}), 413
+
+    try:
+        buf = io.BytesIO(file_bytes)
+        if lower_name.endswith(".csv"):
+            df = pd.read_csv(buf)
+        else:
+            df = pd.read_excel(buf, engine="openpyxl")
+    except Exception as e:
+        logger.warning(f"Failed to parse bulk file '{filename}': {e}")
+        return jsonify({"error": f"Could not parse spreadsheet '{filename}'. Verify it is a valid CSV or Excel file."}), 400
+
+    if df.empty:
+        return jsonify({"error": "The uploaded file contains no data rows."}), 400
+    if len(df) > MAX_BULK_ROWS:
+        return jsonify({"error": f"Bulk upload is limited to {MAX_BULK_ROWS} rows per file (received {len(df)})."}), 400
+
+    col_map = {_normalize_col(c): c for c in df.columns}
+    patient_col = next((col_map[k] for k in ("patientname", "name", "patient") if k in col_map), None)
+
+    results = []
+    success_count = 0
+    error_count = 0
+    high_risk_count = 0
+    low_risk_count = 0
+
+    for idx, row in df.iterrows():
+        row_num = int(idx) + 1
+        patient_val = _clean_cell(row[patient_col]) if patient_col else None
+        patient_name = str(patient_val).strip() if patient_val is not None and str(patient_val).strip() else f"Patient #{row_num}"
+
+        row_inputs = {}
+        for field in CLINICAL_FIELDS:
+            src_col = col_map.get(field)
+            raw_val = _clean_cell(row[src_col]) if src_col is not None else None
+            if field in ("ca", "thal") and raw_val is not None:
+                raw_val = str(raw_val).strip()
+            row_inputs[field] = raw_val
+
+        validation_errors = validate_input(row_inputs)
+        if validation_errors:
+            error_count += 1
+            results.append({
+                "rowNumber": row_num,
+                "patientName": patient_name,
+                "status": "ERROR",
+                "prediction": None,
+                "probability": None,
+                "label": None,
+                "riskLevel": None,
+                "errors": validation_errors,
+                "inputs": row_inputs,
+            })
+            continue
+
+        inf = run_single_inference(row_inputs)
+        success_count += 1
+        if inf["prediction"] == 1:
+            high_risk_count += 1
+        else:
+            low_risk_count += 1
+
+        results.append({
+            "rowNumber": row_num,
+            "patientName": patient_name,
+            "status": "SUCCESS",
+            "prediction": inf["prediction"],
+            "probability": inf["probability"],
+            "label": inf["label"],
+            "riskLevel": inf["riskLevel"],
+            "errors": [],
+            "inputs": row_inputs,
+        })
+
+    return jsonify({
+        "status": "SUCCESS",
+        "filename": filename,
+        "totalRows": len(df),
+        "successCount": success_count,
+        "errorCount": error_count,
+        "highRiskCount": high_risk_count,
+        "lowRiskCount": low_risk_count,
+        "modelName": MODEL_NAME,
+        "modelVersion": MODEL_VERSION,
+        "results": results,
+    }), 200
 
 if __name__ == "__main__":
     logger.info(f"Starting Flask ML Service on port {FLASK_PORT}...")
